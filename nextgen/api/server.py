@@ -35,6 +35,7 @@ ROUTES = {
     "nuclear/availability": nuclear.availability,
     "nuclear/unit": nuclear.unit,
     "nuclear/yearly": nuclear.yearly,
+    "nuclear/recent": nuclear.recent,
 }
 
 

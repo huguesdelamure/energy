@@ -110,6 +110,41 @@ svg a:focus-visible { outline: none; }
 svg a:focus-visible rect.on { stroke: var(--color-focus); stroke-width: 1; }
 .chart { position: relative; touch-action: pan-y; }
 
+/* Mur des tranches */
+.tools { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 1px; background: var(--color-rule); border-top: var(--rule-hair) solid var(--color-rule); }
+.wall .grp { display: flex; flex-direction: column; gap: var(--space-3xs); padding: var(--space-xs) var(--space-sm); background: var(--color-paper); color: var(--color-muted); font-size: var(--text-xs); }
+.wall .grp b { color: var(--color-ink); font-weight: 800; font-size: var(--text-xl); letter-spacing: -0.02em; line-height: 1.1; margin-bottom: var(--space-2xs); }
+.wall .grp .gv b { color: var(--color-ink); font-size: var(--text-sm); font-weight: 800; margin: 0; }
+.wall .grp .gp { margin-top: auto; font-size: var(--text-lg); font-weight: 800; color: var(--color-ink-2); }
+.wall .cell { display: grid; gap: var(--space-3xs); padding: var(--space-xs) var(--space-sm) var(--space-xs); background: var(--color-paper-2); text-decoration: none; min-width: 0; transition: background-color var(--dur-micro) steps(1); }
+.wall .cell:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.wall .cell:active { background: var(--color-ink-rule); }
+.wall .cell:focus-visible { outline-offset: -2px; }
+.wall .ch { display: flex; align-items: baseline; gap: var(--space-xs); font-size: var(--text-xs); }
+.wall .ch b { font-weight: 800; font-size: var(--text-sm); }
+.wall .tag { padding: 0 var(--space-2xs); border: var(--rule-hair) solid var(--color-ink-rule); font-size: var(--text-2xs); color: var(--color-ink-2); }
+.wall .pn { margin-left: auto; color: var(--color-muted); font-size: var(--text-2xs); }
+.wall .cv { display: flex; align-items: baseline; gap: var(--space-2xs); }
+.wall .mw { font-weight: 800; font-size: var(--text-lg); letter-spacing: -0.02em; }
+.wall .un { font-size: var(--text-2xs); color: var(--color-muted); }
+.wall .pct { margin-left: auto; font-size: var(--text-xs); color: var(--color-ink-2); }
+.wall .flag { font-size: var(--text-2xs); color: var(--color-off); min-height: 1.3em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wall .cg { position: relative; height: 72px; margin-left: 34px; }
+.wall .cg svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.wall .yt, .wall .yb { position: absolute; right: calc(100% + 4px); font-size: var(--text-2xs); color: var(--color-muted); line-height: 1; }
+.wall .yt { top: calc(100% * (1 - 1 / 1.08) - 0.4em); }
+.wall .yb { bottom: -0.4em; }
+.wall .xl { display: flex; justify-content: space-between; margin-left: 34px; font-size: var(--text-2xs); color: var(--color-muted); }
+.wall svg .g { stroke: var(--color-ink-rule); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.wall svg .g.h { stroke: var(--color-rule); stroke-dasharray: 2 3; }
+.wall svg .pf { fill: var(--color-series); fill-opacity: 0.16; stroke: none; }
+.wall svg .pr { fill: none; stroke: var(--color-series); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.wall svg .av { fill: none; stroke: var(--color-off); stroke-width: 1.25; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.wall svg .cur { stroke: var(--color-ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.wall .off .ch b, .wall .off .mw { color: var(--color-off); }
+.sw.a1dash { height: 0; border-top: 2px dashed var(--color-off); }
+
 /* Tables */
 .tbl-wrap { overflow-x: auto; }
 .tbl { width: 100%; border-collapse: collapse; }

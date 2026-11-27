@@ -12,6 +12,19 @@ SITES = {
     "ST LAURENT": "SLB", "TRICASTIN": "TRI",
 }
 FAR = datetime(9999, 1, 1, tzinfo=UTC)
+# Paliers du parc EDF (série de conception), par site ; Flamanville 3 est l'EPR.
+PALIERS = {
+    "BUGEY": "CP0", "FESSENHEIM": "CP0",
+    "BLAYAIS": "CP1", "DAMPIERRE": "CP1", "GRAVELINES": "CP1", "TRICASTIN": "CP1",
+    "CHINON": "CP2", "CRUAS": "CP2", "ST LAURENT": "CP2",
+    "FLAMANVILLE": "P4", "PALUEL": "P4", "ST ALBAN": "P4",
+    "BELLEVILLE": "P'4", "CATTENOM": "P'4", "GOLFECH": "P'4", "NOGENT": "P'4", "PENLY": "P'4",
+    "CHOOZ": "N4", "CIVAUX": "N4",
+}
+
+
+def palier_of(name: str) -> str | None:
+    return "EPR" if name == "FLAMANVILLE 3" else PALIERS.get(site_of(name))
 
 
 def site_of(name: str) -> str:
@@ -28,6 +41,7 @@ def units() -> list[dict]:
     for u in rows:
         u["code"] = code_of(u["name"])
         u["site"] = site_of(u["name"])
+        u["palier"] = palier_of(u["name"])
     return rows
 
 
@@ -116,7 +130,7 @@ def status(params: dict):
         steps = tl.steps(w0, w1)
         change_pts |= {a for a, *_ in steps}
         out.append({
-            "code": u["code"], "name": u["name"], "site": u["site"], "eic": u["eic"],
+            "code": u["code"], "name": u["name"], "site": u["site"], "palier": u["palier"], "eic": u["eic"],
             "capacity": u["capacity"], "available": avail, "available_last": tl.at(last)[0] if last else None,
             "mw_last": gen.get(u["eic"]), "state": state,
             "outage": None if state == "on" else {
@@ -146,6 +160,7 @@ def status(params: dict):
         "off_forced": sum(1 for u in out if u["state"] == "off" and u["outage"]["forced"]),
         "reduced": sum(1 for u in out if u["state"] == "reduced"),
         "back_7d_mw": in7,
+        "running": sum(1 for u in out if (u["mw_last"] or 0) > 20) if last else None,
         "available_30d": sum(tl.at(d30)[0] for tl in timelines),
         "kp_30d": (sum(r["mw"] for r in production[-30:]) / len(production[-30:]) / cap) if production else None,
     }
@@ -185,7 +200,7 @@ def unit(params: dict):
     av = query("SELECT * FROM api.unit_availability(%s, %s, %s)", (u["eic"], t_from, t_to))
     outages = query("SELECT * FROM api.unit_outages(%s, %s, %s)", (u["eic"], t_from, t_to))
     data = {
-        "unit": {k: u[k] for k in ("code", "name", "site", "eic", "capacity", "in_service_from", "in_service_until")},
+        "unit": {k: u[k] for k in ("code", "name", "site", "palier", "eic", "capacity", "in_service_from", "in_service_until")},
         "generation": [[r["time"], r["mw"], r["mw_min"], r["mw_max"]] for r in gen],
         "availability": [[r["time"], r["mw"]] for r in av],
         "outages": outages,
@@ -201,3 +216,21 @@ def yearly(params: dict):
         d = r["day"]
         years.setdefault(d.year, []).append([d.timetuple().tm_yday, r["available"], r["available_min"], r["production"]])
     return [{"year": y, "days": v} for y, v in sorted(years.items())], {"columns": ["day_of_year", "available", "available_min", "production"]}
+
+
+def recent(params: dict):
+    """Production horaire de chaque tranche sur les dernières heures publiées (24 à 168 h)."""
+    try:
+        hours = int(params.get("hours", 24))
+    except ValueError:
+        raise BadRequest("hours : entier attendu") from None
+    if not 6 <= hours <= 168:
+        raise BadRequest("hours : de 6 à 168")
+    last = query("SELECT api.nuclear_last_hour() AS t")[0]["t"]
+    if not last:
+        return {"last": None, "units": {}}, {"hours": hours}
+    t0 = last - timedelta(hours=hours - 1)
+    out: dict[str, list] = {}
+    for r in query("SELECT * FROM api.nuclear_generation_recent(%s, %s)", (t0, last + timedelta(hours=1))):
+        out.setdefault(r["eic"], []).append([r["time"], r["mw"]])
+    return {"from": t0, "last": last, "units": out}, {"hours": hours}

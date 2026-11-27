@@ -1,6 +1,7 @@
 // Parc nucléaire : état des tranches, matrice J-60..J+120, disponibilité annoncée, production, retours.
 import { get, t } from "../lib/api.js";
 import { matrix, timeChart } from "../lib/chart.js";
+import { wall as drawWall } from "../lib/wall.js";
 import * as f from "../lib/fmt.js";
 import { choice, empty, h, kpis, load, panel, query, setQuery } from "../lib/ui.js";
 
@@ -20,6 +21,11 @@ export async function render(app, { signal }) {
   const pr = panel({ title: "Production, 12 mois", note: "GW, moyenne journalière" });
   const rt = panel({ title: "Retours prévus", note: "fin d’indisponibilité annoncée", readout: false });
 
+  const wall = panel({
+    title: "Production par tranche",
+    note: "MW, échelle de 0 à la PN de chaque tranche",
+    legend: '<span><i class="sw line"></i>Production horaire</span><span><i class="sw a1dash"></i>Disponibilité déclarée (REMIT)</span><span><i class="sw off"></i>Moins de 20 MW</span><span>PN : puissance nette déclarée à RTE</span>',
+  });
   const vintages = panel({ title: "Prévisions successives", note: "disponibilité annoncée à plusieurs dates, et production réalisée", legend: "" });
   const grid = h('<div class="grid"></div>');
   const col = h('<div class="col"></div>');
@@ -28,7 +34,9 @@ export async function render(app, { signal }) {
   const yearlyP = panel({ title: "Par année", note: "moyenne journalière, GW" });
   const grid2 = h('<div class="grid even"></div>');
   grid2.append(vintages.el, yearlyP.el);
-  app.append(head, kpiSlot, grid, grid2);
+  const wallGrid = h('<div class="grid one"></div>');
+  wallGrid.append(wall.el);
+  app.append(head, kpiSlot, wallGrid, grid, grid2);
 
   const status = get("nuclear/status", {}, signal);
   const opts = { signal };
@@ -45,6 +53,7 @@ export async function render(app, { signal }) {
     kpiSlot.replaceWith(kpis([
       { label: "Disponible", value: f.int(s.available), unit: "MW", sub: `${f.pct(s.available / s.capacity)} % de l’installé` },
       { label: `Production ${s.last_hour ? f.hm(s.last_hour) : ""}`, value: f.int(s.mw_last), unit: "MW", sub: `Kp ${f.pct(kp)} %` },
+      { label: "En marche", value: s.running ?? "–", unit: `/ ${s.units}`, sub: `plus de 20 MW à ${s.last_hour ? f.hm(s.last_hour) : "–"}` },
       { label: "Kp 30 jours", value: f.pct(s.kp_30d), unit: "%", sub: "moyenne journalière" },
       { label: "À l’arrêt", value: s.off, unit: `/ ${s.units}`, sub: `dont ${s.off_forced} fortuit${s.off_forced > 1 ? "s" : ""}`, hot: s.off > 0 },
       { label: "Puissance réduite", value: s.reduced, unit: `/ ${s.units}`, sub: "remontée, limitation" },
@@ -66,6 +75,8 @@ export async function render(app, { signal }) {
     mx.body.innerHTML = '<div class="pb chart"></div>';
     matrix(mx.body.firstChild, { rows, x0: w0, x1: w1, now, readout: mx.readout });
   }, opts);
+
+  renderWall(wall, status, signal);
 
   load(av.body, () => status, (res) => {
     const { s, now, win: [w0, w1] } = ctx(res);
@@ -179,5 +190,26 @@ function renderVintages(p, signal) {
       timeChart(p.body.firstChild, { x0, x1, now, yMax: 70000, height: 220, series, readout: p.readout, tFmt: f.date, ariaLabel: "Prévisions successives de disponibilité nucléaire" });
     }, { signal });
   };
+  draw();
+}
+
+// Mur des tranches : fenêtre 24 h, 72 h ou 7 jours ; tri par palier, site ou taux de production.
+function renderWall(p, status, signal) {
+  const q = query();
+  let hours = ["24", "72", "168"].includes(q.mur) ? q.mur : "24";
+  let order = ["palier", "site", "production"].includes(q.tri) ? q.tri : "palier";
+  const tools = h('<div class="tools"></div>');
+  tools.append(
+    choice("Tri", [["palier", "par palier"], ["site", "par site"], ["production", "par production"]], order, (v) => { order = v; setQuery({ tri: v === "palier" ? null : v }); draw(); }),
+    choice("Fenêtre", [["24", "24 h"], ["72", "72 h"], ["168", "7 j"]], hours, (v) => { hours = v; setQuery({ mur: v === "24" ? null : v }); draw(); }),
+  );
+  p.tools.append(tools);
+  const draw = () => load(p.body, () => Promise.all([status, get("nuclear/recent", { hours }, signal)]), ([st, rec]) => {
+    if (!rec.data.last) return empty(p.body, "Aucune production publiée ces trois derniers jours.");
+    const units = st.data.units.map((u) => ({ ...u, steps: u.steps.map(([a, b, v]) => [t(a), t(b), v]) }));
+    const backs = Object.fromEntries(st.data.units.filter((u) => u.outage?.back).map((u) => [u.code, t(u.outage.back)]));
+    p.body.innerHTML = '<div class="wall-wrap"></div>';
+    drawWall(p.body.firstChild, p.readout, { units, recent: rec.data, order, backs });
+  }, { signal, rows: 6 });
   draw();
 }

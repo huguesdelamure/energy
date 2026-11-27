@@ -53,6 +53,15 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   WHERE u.production_type = 'NUCLEAR' AND g.time = t
 $$;
 
+-- Production horaire de chaque tranche sur une plage courte (mur des tranches, 24 h).
+CREATE OR REPLACE FUNCTION api.nuclear_generation_recent(t_from timestamptz, t_to timestamptz)
+RETURNS TABLE (eic text, "time" timestamptz, mw real)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT u.eic, g.time, g.value FROM raw.rte_generation g JOIN raw.rte_unit u ON u.id = g.unit_id
+  WHERE u.production_type = 'NUCLEAR' AND g.time >= t_from AND g.time < t_to AND t_to - t_from <= interval '8 days'
+  ORDER BY u.eic, g.time
+$$;
+
 -- Production totale du parc : horaire, ou moyenne journalière depuis agg.rte_unit_daily.
 CREATE OR REPLACE FUNCTION api.nuclear_generation(t_from timestamptz, t_to timestamptz, step text)
 RETURNS TABLE ("time" timestamptz, mw double precision)

@@ -42,7 +42,7 @@ export async function render(app, { args: [code], signal }) {
 
     load(ch.body, () => res, (r) => {
       const { unit: u, generation, availability } = r.data;
-      head.querySelector("p").textContent = `${f.unitName(u.name)}, ${f.int(u.capacity)} MW${u.in_service_until ? `, hors service depuis le ${f.date(u.in_service_until)}` : ""}`;
+      head.querySelector("p").textContent = `${f.unitName(u.name)}, palier ${u.palier ?? "?"}, PN ${f.int(u.capacity)} MW${u.in_service_until ? `, hors service depuis le ${f.date(u.in_service_until)}` : ""}`;
       const gen = generation.map(([a, v, lo, hi]) => [t(a), v, lo, hi]);
       const av = availability.map(([a, v]) => [t(a), v]);
       const past = gen.filter((p) => p[1] != null);
@@ -51,7 +51,7 @@ export async function render(app, { args: [code], signal }) {
       const avNow = av.length ? av.filter(([a]) => a <= now).at(-1)?.[1] ?? u.capacity : u.capacity;
       const back = av.find(([a, v]) => a > now && v >= u.capacity - 1 && avNow < u.capacity - 1);
       kpiSlot.replaceChildren(kpis([
-        { label: "Installée", value: f.int(u.capacity), unit: "MW", sub: u.site.toLowerCase() },
+        { label: "PN", value: f.int(u.capacity), unit: "MW", sub: `palier ${u.palier ?? "?"}` },
         { label: "Disponible", value: f.int(avNow), unit: "MW", sub: avNow >= u.capacity - 1 ? "pleine puissance" : avNow > 0 ? "puissance réduite" : "à l’arrêt", hot: avNow < u.capacity - 1 },
         { label: "Retour annoncé", value: back ? f.day(back[0]) : "–", sub: back ? `dans ${f.days(back[0] - now)}` : avNow < u.capacity - 1 ? "non publié" : "en service" },
         { label: "Kp sur la période", value: f.pct(mean != null ? mean / u.capacity : null), unit: "%", sub: `moyenne ${f.int(mean)} MW` },
