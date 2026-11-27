@@ -1,0 +1,33 @@
+/* Tokens energy nextgen : Wayfind, colorway night. Seule source des couleurs et des polices. */
+:root {
+  color-scheme: dark;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
+  --text-2xs: 0.625rem; --text-xs: 0.75rem; --text-sm: 0.8125rem; --text-md: 0.875rem; --text-lg: 1rem; --text-xl: 1.25rem; --text-2xl: 1.5rem;
+  --text-display-s: 1.25rem; --text-display: 1.5rem; --text-section: 0.875rem; --text-title: 0.8125rem; --text-lead: 0.875rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms; --dur-short: 220ms;
+  --container: 1600px; --gutter: 24px; --gap-columns: 16px;
+  --z-sticky-nav: 300; --z-tooltip: 600;
+
+  --color-paper: oklch(15% 0.012 262); --color-paper-2: oklch(19% 0.013 262); --color-paper-3: oklch(23% 0.014 262);
+  --color-ink: oklch(94% 0.005 250); --color-ink-2: oklch(80% 0.008 250); --color-muted: oklch(66% 0.014 255);
+  --color-rule: oklch(29% 0.014 262); --color-ink-rule: oklch(38% 0.014 262);
+  --color-accent: oklch(64% 0.19 264); --color-accent-2: oklch(81% 0.16 82); --color-accent-ink: oklch(15% 0.012 262);
+  --color-focus: oklch(70% 0.17 264);
+  --color-error: oklch(68% 0.17 27); --color-success: oklch(72% 0.13 150);
+
+  /* Données */
+  --color-cell: oklch(30% 0.03 160);          /* tranche à pleine puissance */
+  --color-reduced: oklch(62% 0.13 50);        /* puissance réduite */
+  --color-off: var(--color-accent-2);         /* arrêt */
+  --color-area: oklch(81% 0.16 82 / 0.16);
+  --color-series: var(--color-accent);
+  --color-series-2: oklch(76% 0.11 264);
+  --color-series-3: oklch(55% 0.08 264);
+  --color-skeleton: oklch(23% 0.014 262);
+
+  --font-display: "Chivo Mono", ui-monospace, monospace; --font-body: var(--font-display);
+  --radius-card: 0; --rule-hair: 1px; --rule-bar: 2px;
+  --tracking-display: -0.01em; --display-weight: 800;
+}
+@media (max-width: 60rem) { :root { --gutter: 16px; } }

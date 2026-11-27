@@ -1,0 +1,203 @@
+"""Endpoints du parc nucléaire (données RTE : production par unité, messages REMIT)."""
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from db import BadRequest, param_range, param_time, query
+
+PARIS = ZoneInfo("Europe/Paris")
+SITES = {
+    "BELLEVILLE": "BEL", "BLAYAIS": "BLA", "BUGEY": "BUG", "CATTENOM": "CAT", "CHINON": "CHB", "CHOOZ": "CHO",
+    "CIVAUX": "CIV", "CRUAS": "CRU", "DAMPIERRE": "DAM", "FESSENHEIM": "FES", "FLAMANVILLE": "FLA",
+    "GOLFECH": "GOL", "GRAVELINES": "GRA", "NOGENT": "NOG", "PALUEL": "PAL", "PENLY": "PEN", "ST ALBAN": "SAL",
+    "ST LAURENT": "SLB", "TRICASTIN": "TRI",
+}
+FAR = datetime(9999, 1, 1, tzinfo=UTC)
+
+
+def site_of(name: str) -> str:
+    return name.rsplit(" ", 1)[0]
+
+
+def code_of(name: str) -> str:
+    site, n = name.rsplit(" ", 1)
+    return SITES.get(site, site[:3]) + n
+
+
+def units() -> list[dict]:
+    rows = query("SELECT * FROM api.nuclear_units()")
+    for u in rows:
+        u["code"] = code_of(u["name"])
+        u["site"] = site_of(u["name"])
+    return rows
+
+
+def find_unit(params: dict) -> dict:
+    key = (params.get("unit") or "").upper()
+    for u in units():
+        if key in (u["code"], u["eic"]):
+            return u
+    raise BadRequest("unit : code de tranche (CAT1) ou EIC attendu")
+
+
+class Timeline:
+    """Disponibilité en escalier d'une tranche, depuis ses paliers REMIT (dernière version de chaque message).
+
+    Plusieurs messages peuvent se recouvrir : la disponibilité est le minimum des paliers actifs, et le palier
+    retenu (type, motif) est celui qui donne ce minimum.
+    """
+
+    def __init__(self, unit: dict, segs: list[dict]):
+        self.cap = unit["capacity"]
+        self.start = unit["in_service_from"]
+        self.until = unit["in_service_until"]
+        self.segs = segs
+
+    def at(self, t: datetime) -> tuple[float, dict | None]:
+        if (self.start and t < self.start) or (self.until and t >= self.until):
+            return 0.0, None
+        best, seg = self.cap, None
+        for s in self.segs:
+            if s["s"] <= t < s["e"] and s["available"] < best:
+                best, seg = s["available"], s
+        return best, seg
+
+    def steps(self, lo: datetime, hi: datetime) -> list[tuple[datetime, datetime, float, dict | None]]:
+        pts = {lo, hi}
+        for s in self.segs:
+            pts |= {x for x in (s["s"], s["e"]) if lo < x < hi}
+        for x in (self.start, self.until):
+            if x and lo < x < hi:
+                pts.add(x)
+        pts = sorted(pts)
+        out = []
+        for a, b in zip(pts, pts[1:]):
+            v, seg = self.at(a)
+            if out and out[-1][2] == v and out[-1][3] is seg:
+                out[-1] = (out[-1][0], b, v, seg)
+            else:
+                out.append((a, b, v, seg))
+        return out
+
+    def back_at(self, t: datetime) -> datetime | None:
+        """Premier instant après t où la tranche retrouve sa pleine puissance selon les messages publiés."""
+        hi = max([s["e"] for s in self.segs] + [t]) + timedelta(seconds=1)
+        for a, _, v, _ in self.steps(t, hi):
+            if v >= self.cap - 1:
+                return a
+        return None
+
+
+def is_forced(seg: dict | None) -> bool:
+    return bool(seg) and seg["type"] != "PLANNED"
+
+
+def status(params: dict):
+    """Vue d'ensemble : état de chaque tranche, matrice J-60..J+120, disponibilité agrégée, production 12 mois."""
+    now = datetime.now(UTC)
+    midnight = datetime.now(PARIS).replace(hour=0, minute=0, second=0, microsecond=0)
+    w0, w1 = midnight - timedelta(days=60), midnight + timedelta(days=120)
+
+    all_units = units()
+    active = [u for u in all_units if not u["in_service_until"] or u["in_service_until"] > w0]
+    segs: dict[str, list] = {}
+    for s in query("SELECT * FROM api.nuclear_segments(%s, %s)", (w0, w1)):
+        segs.setdefault(s["eic"], []).append(s)
+    last = query("SELECT api.nuclear_last_hour() AS t")[0]["t"]
+    gen = {r["eic"]: r["mw"] for r in query("SELECT * FROM api.nuclear_generation_at(%s)", (last,))} if last else {}
+
+    out, change_pts = [], {w0, w1}
+    for u in active:
+        tl = Timeline(u, segs.get(u["eic"], []))
+        avail, seg = tl.at(now)
+        in_service = not u["in_service_until"] or u["in_service_until"] > now
+        if not in_service:
+            continue
+        state = "off" if avail <= 0 else "reduced" if avail < u["capacity"] - 1 else "on"
+        steps = tl.steps(w0, w1)
+        change_pts |= {a for a, *_ in steps}
+        out.append({
+            "code": u["code"], "name": u["name"], "site": u["site"], "eic": u["eic"],
+            "capacity": u["capacity"], "available": avail, "available_last": tl.at(last)[0] if last else None,
+            "mw_last": gen.get(u["eic"]), "state": state,
+            "outage": None if state == "on" else {
+                "type": seg["type"] if seg else None, "forced": is_forced(seg),
+                "reason": seg["reason"] if seg else None, "remarks": seg["remarks"] if seg else None,
+                "back": tl.back_at(now), "identifier": seg["identifier"] if seg else None,
+            },
+            "steps": [[a, b, v, is_forced(sg)] for a, b, v, sg in steps if v < u["capacity"] - 1],
+        })
+
+    timelines = [Timeline(u, segs.get(u["eic"], [])) for u in active]
+    pts = sorted(change_pts)
+    agg = [[t, sum(tl.at(t)[0] for tl in timelines)] for t in pts[:-1]]
+
+    cap = sum(u["capacity"] for u in out)
+    in7 = sum(u["capacity"] - u["available"] for u in out
+              if u["outage"] and u["outage"]["back"] and u["outage"]["back"] <= now + timedelta(days=7))
+    d30 = now + timedelta(days=30)
+    production = query("SELECT * FROM api.nuclear_generation(%s, %s, 'day')", (midnight - timedelta(days=365), midnight))
+    summary = {
+        "units": len(out), "capacity": cap,
+        "available": sum(u["available"] for u in out),
+        "available_last": sum(u["available_last"] or 0 for u in out) if last else None,
+        "mw_last": sum(v for v in gen.values() if v is not None) if last else None,
+        "last_hour": last,
+        "off": sum(1 for u in out if u["state"] == "off"),
+        "off_forced": sum(1 for u in out if u["state"] == "off" and u["outage"]["forced"]),
+        "reduced": sum(1 for u in out if u["state"] == "reduced"),
+        "back_7d_mw": in7,
+        "available_30d": sum(tl.at(d30)[0] for tl in timelines),
+        "kp_30d": (sum(r["mw"] for r in production[-30:]) / len(production[-30:]) / cap) if production else None,
+    }
+    data = {"summary": summary, "units": out, "availability": agg,
+            "production": [[r["time"], r["mw"]] for r in production]}
+    return data, {"now": now, "window": [w0, w1], "source": "RTE Data, REMIT"}
+
+
+def production(params: dict):
+    """Production totale du parc ; pas horaire jusqu'à 92 jours, journalier au-delà."""
+    t_from, t_to = param_range(params, 365, max_days=366 * 12)
+    step = "hour" if t_to - t_from <= timedelta(days=92) else "day"
+    rows = query("SELECT * FROM api.nuclear_generation(%s, %s, %s)", (t_from, t_to, step))
+    return [[r["time"], r["mw"]] for r in rows], {"step": step, "from": t_from, "to": t_to}
+
+
+def availability(params: dict):
+    """Disponibilité agrégée annoncée, telle que connue à une ou plusieurs dates (as_of=2026-01-01,2026-06-01)."""
+    t_from, t_to = param_range(params, 365, max_days=366 * 3)
+    dates = [x for x in (params.get("as_of") or "").split(",") if x] or [datetime.now(UTC).isoformat()]
+    if len(dates) > 6:
+        raise BadRequest("as_of : 6 dates au plus")
+    series = []
+    for d in dates:
+        as_of = param_time({"as_of": d}, "as_of", datetime.now(UTC))
+        rows = query("SELECT * FROM api.nuclear_availability(%s, %s, %s)", (t_from, t_to, as_of))
+        series.append({"as_of": as_of, "points": [[r["time"], r["mw"]] for r in rows]})
+    return series, {"from": t_from, "to": t_to}
+
+
+def unit(params: dict):
+    """Une tranche : production, disponibilité annoncée et messages REMIT sur la période."""
+    u = find_unit(params)
+    t_from, t_to = param_range(params, 365, max_days=366 * 12)
+    step = "hour" if t_to - t_from <= timedelta(days=92) else "day"
+    gen = query("SELECT * FROM api.unit_generation(%s, %s, %s, %s)", (u["eic"], t_from, t_to, step))
+    av = query("SELECT * FROM api.unit_availability(%s, %s, %s)", (u["eic"], t_from, t_to))
+    outages = query("SELECT * FROM api.unit_outages(%s, %s, %s)", (u["eic"], t_from, t_to))
+    data = {
+        "unit": {k: u[k] for k in ("code", "name", "site", "eic", "capacity", "in_service_from", "in_service_until")},
+        "generation": [[r["time"], r["mw"], r["mw_min"], r["mw_max"]] for r in gen],
+        "availability": [[r["time"], r["mw"]] for r in av],
+        "outages": outages,
+    }
+    return data, {"step": step, "from": t_from, "to": t_to}
+
+
+def yearly(params: dict):
+    """Disponibilité et production moyennes par jour, regroupées par année (superposition des années)."""
+    rows = query("SELECT * FROM api.nuclear_daily(%s, %s)", (datetime(2015, 1, 1).date(), (datetime.now(PARIS) + timedelta(days=400)).date()))
+    years: dict[int, list] = {}
+    for r in rows:
+        d = r["day"]
+        years.setdefault(d.year, []).append([d.timetuple().tm_yday, r["available"], r["available_min"], r["production"]])
+    return [{"year": y, "days": v} for y, v in sorted(years.items())], {"columns": ["day_of_year", "available", "available_min", "production"]}
