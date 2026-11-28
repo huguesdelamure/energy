@@ -1,4 +1,5 @@
 """Accès base et outils communs aux endpoints."""
+import os
 import queue
 import threading
 from contextlib import contextmanager
@@ -9,7 +10,8 @@ from psycopg.rows import dict_row
 
 # Pool borné : le serveur crée un thread par requête, une connexion par thread en ouvrirait une par requête. Six
 # connexions au plus (le rôle energy_api en autorise 8) ; au-delà, la requête attend son tour puis renvoie 503.
-POOL_SIZE = 6
+# ENERGY_POOL : réduit le pool d'une instance de test, qui partage la limite de 8 connexions du rôle avec la prod.
+POOL_SIZE = int(os.environ.get("ENERGY_POOL", "6"))
 _pool: queue.LifoQueue = queue.LifoQueue()
 _slots = threading.BoundedSemaphore(POOL_SIZE)
 

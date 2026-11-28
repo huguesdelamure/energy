@@ -1,4 +1,5 @@
-/* Tokens energy nextgen : Wayfind, colorway night. Seule source des couleurs et des polices. */
+/* Tokens energy nextgen : Wayfind, colorway night, et variante jour (:root[data-theme="light"], en fin de fichier,
+   posée par theme.js). Seule source des couleurs et des polices. */
 :root {
   color-scheme: dark;
   --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
@@ -80,4 +81,48 @@
   --hydro-lac: oklch(72% 0.13 150); --hydro-step: oklch(70% 0.15 340); --hydro-eclusee: oklch(70% 0.12 290);
   /* Cascade : hausse et baisse, bleu et orange (CVD ΔE 22,5). */
   --wf-up: oklch(62% 0.13 250); --wf-down: oklch(66% 0.15 50);
+}
+
+/* Mode jour : mêmes rôles, luminances inversées ; les teintes de données sont assombries pour garder leur
+   contraste sur fond clair (traits et textes au moins 3:1 sur --color-paper). */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-paper: oklch(98.5% 0.003 250); --color-paper-2: oklch(96.5% 0.005 255); --color-paper-3: oklch(93% 0.008 258);
+  --color-ink: oklch(22% 0.012 262); --color-ink-2: oklch(36% 0.012 262); --color-muted: oklch(49% 0.014 258);
+  --color-rule: oklch(89% 0.008 258); --color-ink-rule: oklch(78% 0.012 258);
+  --color-accent: oklch(52% 0.19 264); --color-accent-2: oklch(63% 0.15 65); --color-accent-ink: oklch(99% 0.002 250);
+  --color-focus: oklch(50% 0.18 264);
+  --color-error: oklch(52% 0.18 27); --color-success: oklch(52% 0.13 150);
+
+  --color-cell: oklch(86% 0.05 160);
+  --color-reduced: oklch(58% 0.14 50);
+  --color-area: oklch(63% 0.15 65 / 0.18);
+  --color-series-2: oklch(62% 0.12 264);
+  --color-series-3: oklch(72% 0.06 264);
+  --color-skeleton: oklch(93% 0.008 258);
+
+  --fuel-nucleaire: oklch(50% 0.17 266); --fuel-charbon: oklch(48% 0.11 55); --fuel-hydraulique: oklch(58% 0.12 222);
+  --fuel-bio: oklch(52% 0.13 145); --fuel-autres: oklch(50% 0.13 320); --fuel-gaz: oklch(57% 0.17 22);
+  --fuel-eolien: oklch(57% 0.11 180); --fuel-solaire: oklch(64% 0.14 98); --fuel-stockage: oklch(58% 0.12 222 / 0.45);
+
+  --cat-1: oklch(50% 0.17 266); --cat-2: oklch(57% 0.17 22); --cat-3: oklch(57% 0.11 180);
+  --cat-4: oklch(64% 0.14 98); --cat-5: oklch(50% 0.13 320); --cat-6: oklch(58% 0.12 222);
+  --palier-epr: oklch(58% 0.16 340); --palier-n4: oklch(52% 0.18 268); --palier-p4p: oklch(56% 0.12 225);
+  --palier-p4: oklch(56% 0.11 180); --palier-cp2: oklch(55% 0.15 140); --palier-cp1: oklch(56% 0.17 25);
+  --palier-cp0: oklch(54% 0.14 300);
+  /* Ordinal : du pâle (ancien) au soutenu (récent). */
+  --ord-lo: oklch(84% 0.04 264); --ord-hi: oklch(45% 0.16 264);
+  /* Séquentiel : clair = faible. */
+  --heat-lo: oklch(96% 0.015 250); --heat-hi: oklch(42% 0.14 255);
+  --heat-neg: oklch(60% 0.16 45); --heat-mid: oklch(95% 0.004 262);
+
+  --cf-wind-lo: oklch(97% 0.015 220); --cf-wind-hi: oklch(45% 0.12 225);
+  --cf-solar-lo: oklch(97% 0.03 95); --cf-solar-hi: oklch(55% 0.14 60);
+  --es-odre: oklch(52% 0.13 250); --es-irena: oklch(58% 0.15 50);
+  --es-violin: oklch(52% 0.13 250 / 0.2); --es-point: oklch(45% 0.1 250);
+  --region-africa: oklch(60% 0.13 81); --region-asia: oklch(50% 0.13 45); --region-latam: oklch(55% 0.11 163);
+  --region-europe: oklch(48% 0.134 260); --region-na: oklch(56% 0.13 317);
+  --region-neutral: oklch(60% 0.01 262); --region-alt: oklch(45% 0.11 250); --region-one: oklch(58% 0.11 250);
+  --hydro-lac: oklch(54% 0.13 150); --hydro-step: oklch(56% 0.16 340); --hydro-eclusee: oklch(54% 0.13 290);
+  --wf-up: oklch(52% 0.13 250); --wf-down: oklch(58% 0.15 50);
 }

@@ -78,4 +78,21 @@ document.addEventListener("click", (e) => {
   route();
 });
 window.addEventListener("popstate", route);
+
+// Bouton jour / nuit : thème posé par theme.js avant le rendu ; au changement, la page est redessinée (les cartes
+// lisent leurs couleurs au moment du dessin) et le choix est mémorisé.
+const themeBtn = document.getElementById("theme");
+const showTheme = () => {
+  const light = document.documentElement.dataset.theme === "light";
+  themeBtn.textContent = light ? "nuit" : "jour";
+  themeBtn.setAttribute("aria-label", light ? "Passer en mode nuit" : "Passer en mode jour");
+};
+themeBtn.addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("theme", next); } catch { /* stockage indisponible : choix pour cette visite */ }
+  showTheme();
+  route();
+});
+showTheme();
 route();
