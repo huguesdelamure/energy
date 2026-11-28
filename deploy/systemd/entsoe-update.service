@@ -9,4 +9,5 @@ User=energy
 Group=energy
 ExecStart=/opt/energy/venv/bin/python -I /opt/energy/collector/entsoe_collect.py update --days 3
 Nice=10
-TimeoutStartSec=50min
+# ENTSO-E lent (~8 s par requête) : un passage complet peut dépasser 1 h ; le timer ne lance pas de passage concurrent.
+TimeoutStartSec=3h
