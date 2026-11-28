@@ -1,5 +1,5 @@
 [Unit]
-Description=Collecte ENTSO-E horaire
+Description=Collecte ENTSO-E horaire, production par filière, consommation, prévisions (A75, A65, A69)
 
 [Timer]
 OnCalendar=*:20

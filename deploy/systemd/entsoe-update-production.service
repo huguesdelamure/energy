@@ -1,0 +1,15 @@
+[Unit]
+Description=Collecte ENTSO-E, production par filière, consommation, prévisions (A75, A65, A69) : derniers jours
+After=postgresql.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=energy
+Group=energy
+ExecStart=/opt/energy/venv/bin/python -I /opt/energy/collector/entsoe_collect.py update --days 3 --dataset A75 --dataset A65 --dataset A69
+Nice=10
+# Collecte découpée en trois services : un jeu lent (ENTSO-E à ~8 s par requête) ne bloque plus les autres.
+# Le timer ne lance pas de passage concurrent du même service ; trois services en parallèle au plus,
+# soit 3 x 120 requêtes/min, sous la limite de 400 d'ENTSO-E.
+TimeoutStartSec=2h

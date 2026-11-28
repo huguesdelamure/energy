@@ -1,0 +1,10 @@
+[Unit]
+Description=Collecte ENTSO-E horaire, prix day-ahead et échanges (A44, A11, A09, A09DA)
+
+[Timer]
+OnCalendar=*:24
+RandomizedDelaySec=120
+Persistent=true
+
+[Install]
+WantedBy=timers.target
