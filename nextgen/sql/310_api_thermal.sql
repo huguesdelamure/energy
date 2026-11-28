@@ -62,7 +62,7 @@ $$;
 
 -- Indisponibilités REMIT en cours ou à venir à p_as_of : dernière version publiée de chaque message, statut
 -- ACTIVE, fin après p_as_of. Groupes (GENERATION_UNIT) et centrales (PRODUCTION_UNIT : la plupart des messages
--- gaz récents, BAYET, PONT SUR SAMBRE, SAINT AVOLD...). available : minimum annoncé sur les paliers non échus.
+-- gaz récents, BAYET, PONT SUR SAMBRE, SAINT AVOLD...). available : palier en cours, sinon minimum à venir.
 CREATE OR REPLACE FUNCTION api.thermal_outages(p_as_of timestamptz)
 RETURNS TABLE (identifier text, version int, unit_eic text, unit_name text, asset_type text, kind text,
                type text, reason text, remarks text, publication timestamptz, start_date timestamptz,

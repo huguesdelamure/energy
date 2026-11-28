@@ -49,15 +49,20 @@ export function timeTicks(t0, t1, width) {
     // Trois jours au plus : heures rondes de Paris (pas de 1 à 12 h), le jour à minuit.
     const HOUR = 3600000;
     const step = [1, 2, 3, 6, 12].find((s) => span / (s * HOUR) <= max) ?? 24;
-    for (let t = Math.ceil(t0 / HOUR) * HOUR + (t0 % HOUR === 0 ? HOUR : 0); t < t1; t += HOUR) {
+    let prev = null; // heure locale du pas précédent
+    for (let t = Math.ceil(t0 / HOUR) * HOUR; t < t1; t += HOUR) {
       const hh = +f.hm(t).slice(0, 2);
-      // Passage à l'heure d'hiver : la seconde « 2 h » arrive une heure après la première, on la saute.
-      if (hh % step === 0 && (!out.length || t - out.at(-1)[0] >= step * HOUR)) out.push([t, hh === 0 ? f.day(t) : `${hh} h`]);
+      // Passage à l'heure d'hiver : 2 h revient une seconde fois ; seul ce doublon d'heure locale est sauté (le jour de
+      // 23 h du passage à l'heure d'été garde tous ses repères).
+      if (hh % step === 0 && hh !== prev) out.push([t, hh === 0 ? f.day(t) : `${hh} h`]);
+      prev = hh;
     }
   } else {
+    // Minuits de Paris jour après jour (pas des sauts de 24 h, faux les jours de 23 et 25 h).
     const step = Math.max(1, Math.ceil(span / DAY / max));
     const [y, m, d] = parts(t0);
-    for (let t = at(y, m, d) + DAY; t < t1; t += step * DAY) out.push([t, f.day(t)]);
+    const dayAt = (k) => f.parisMidnight(new Date(Date.UTC(y, m - 1, d + k)).toISOString().slice(0, 10));
+    for (let k = 1, t = dayAt(1); t < t1; k += step, t = dayAt(k)) out.push([t, f.day(t)]);
   }
   return out;
 }
