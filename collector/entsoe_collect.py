@@ -13,6 +13,7 @@ les derniers jours de tous les jeux (les données ENTSO-E sont corrigées a post
 import argparse
 import io
 import logging
+import os
 import re
 import sys
 import time
@@ -26,7 +27,9 @@ import requests
 API = "https://web-api.tp.entsoe.eu/api"
 TOKEN_FILE = "/etc/energy/entsoe.token"
 DSN = "dbname=energy"
-MIN_INTERVAL = 0.5           # s entre deux requêtes : 120/min par processus, 3 backfills en parallèle restent sous 400/min
+# s entre deux requêtes d'un processus (120/min à 0,5 s). ENTSOE_MIN_INTERVAL le relève quand plusieurs processus
+# tournent ensemble : 8 services de mise à jour à 1,5 s font 320/min au plus, sous la limite de 400 d'ENTSO-E.
+MIN_INTERVAL = float(os.environ.get("ENTSOE_MIN_INTERVAL", "0.5"))
 SETTLED = timedelta(days=7)  # au-delà, une période collectée n'est plus re-demandée en backfill
 
 log = logging.getLogger("entsoe")

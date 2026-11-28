@@ -1,0 +1,16 @@
+[Unit]
+Description=Collecte ENTSO-E %i : derniers jours
+After=postgresql.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=energy
+Group=energy
+# Un service par jeu (entsoe-update@A75, @A73, @A44, @A65, @A69, @A11, @A09, @A09DA) : un jeu lent ou en erreur
+# ne retarde pas les autres. 1,5 s entre deux requêtes par processus : 8 x 40 = 320 requêtes/min au plus,
+# sous la limite de 400 d'ENTSO-E. Le timer ne lance pas de passage concurrent d'une même instance.
+Environment=ENTSOE_MIN_INTERVAL=1.5
+ExecStart=/opt/energy/venv/bin/python -I /opt/energy/collector/entsoe_collect.py update --days 3 --dataset %i
+Nice=10
+TimeoutStartSec=2h
