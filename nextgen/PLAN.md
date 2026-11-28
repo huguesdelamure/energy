@@ -99,7 +99,16 @@ servi par `server.py --static`. Les unités systemd et l'extrait Apache sont éc
 
 Chaque lot est vérifié en local contre la base de Lauren par tunnel SSH, avant toute mise en production.
 
-## Mise en production (accord de Hugues requis, en une fois)
+## Mise en production (faite le 28/11/2026, accord de Hugues)
+
+En place sur Lauren : API `/opt/energy/nextgen/api` (service `energy-nextgen`, 127.0.0.1:8090,
+`/etc/energy/nextgen.env`, pgpass `/etc/energy/api.pgpass` en energy:energy 600), front `/srv/energy/next`
+(root, lecture seule), extrait `/etc/apache2/energy-next.conf` inclus dans `sites-available/energy.conf` avant le
+mandataire Grafana, timer `energy-agg-refresh` actif. Mise à jour : archives de `nextgen/api` et `nextgen/web`
+extraites aux mêmes chemins, puis `systemctl restart energy-nextgen` (le front n'a pas d'étape de build).
+Collecte : `entsoe-update.timer` (horaire), `entsoe-reservoir.timer` (A72, quotidien).
+
+Procédure suivie :
 
 - rôle `energy_api`, schémas `agg` et `api` (SQL idempotent `nextgen/sql/`) ;
 - remplissage initial des agrégats en arrière-plan, puis timer de rafraîchissement ;
@@ -109,7 +118,7 @@ Chaque lot est vérifié en local contre la base de Lauren par tunnel SSH, avant
   unités prêtes dans `nextgen/deploy/` (`energy-agg-refresh.service/.timer`, `energy-nextgen.service`,
   `apache-next.conf`) ; fichier `/etc/energy/nextgen.env` (PGHOST, PGDATABASE, PGUSER=energy_api, PGPASSFILE) ;
 - service `energy-nextgen.service` (utilisateur `energy`, écoute `127.0.0.1:8090`) ;
-- Apache : `/next/` servi depuis `/opt/energy/nextgen/web`, `/next/api/` mandaté vers 8090, déclarés avant le
+- Apache : `/next/` servi depuis `/srv/energy/next` (extrait `/etc/apache2/energy-next.conf`), `/next/api/` mandaté vers 8090, déclarés avant le
   mandataire Grafana, comme `/static/`.
 
 Retour arrière : `a2disconf`/retrait des deux directives Apache, `systemctl disable --now energy-nextgen`,
