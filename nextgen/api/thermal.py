@@ -55,7 +55,7 @@ def plants(params: dict):
     eic_site = {u["eic"]: site_of(u["name"]) for u in units}
     outages: dict[str, list] = {}
     for o in query("SELECT * FROM api.thermal_outages(%s)", (now,)):
-        if o["start_date"] <= now:
+        if o["start_date"] and o["start_date"] <= now:
             outages.setdefault(eic_site.get(o["unit_eic"]) or site_of(o["unit_name"]), []).append({
                 "unit": o["unit_name"], "kind": o["kind"], "start": o["start_date"], "end": o["end_date"],
                 "available": o["available"], "reason": o["reason"], "type": o["type"]})
@@ -99,16 +99,21 @@ def plants(params: dict):
         })
     # Centrales connues seulement par REMIT dont le site n'a aucun groupe RTE : listées sans production, si un
     # message des 3 dernières années en parle.
+    # Plusieurs centrales REMIT d'un même site (SPEM CCG et SPEM pointe) sont fusionnées.
+    remit_only: dict[str, dict] = {}
     for r in remit_plants:
         site = site_of(r["name"])
         if site in by_site or r["publication"] <= now - UNTYPED_ALIVE:
             continue
-        by_site[site] = []
-        out.append({
-            "site": site, "type": r["kind"], "capacity": r["capacity"], "published": False,
-            "units": [{"eic": r["eic"], "name": r["name"], "type": r["kind"], "capacity": r["capacity"]}],
-            "points": [], "last": None, "outages": sorted(outages.get(site, []), key=lambda o: o["end"]),
-        })
+        p = remit_only.get(site)
+        if p is None:
+            p = remit_only[site] = {"site": site, "type": r["kind"], "capacity": None, "published": False,
+                                    "units": [], "points": [], "last": None,
+                                    "outages": sorted(outages.get(site, []), key=lambda o: o["end"])}
+            out.append(p)
+        p["units"].append({"eic": r["eic"], "name": r["name"], "type": r["kind"], "capacity": r["capacity"]})
+        if r["capacity"] is not None:
+            p["capacity"] = (p["capacity"] or 0) + r["capacity"]
     out.sort(key=lambda p: (KINDS.index(p["type"]), -(p["capacity"] or 0), p["site"]))
     return out, {"from": t0, "last": last, "hours": hours, "now": now, "types": list(KINDS),
                  "source": "RTE Data, REMIT"}
@@ -123,7 +128,7 @@ def outages(params: dict):
         "unit": r["unit_name"], "eic": r["unit_eic"], "site": site_of(r["unit_name"]), "asset": r["asset_type"],
         "kind": r["kind"], "identifier": r["identifier"], "version": r["version"], "type": r["type"],
         "publication": r["publication"], "start": r["start_date"], "end": r["end_date"],
-        "ongoing": r["start_date"] <= as_of, "available": r["available"], "capacity": r["capacity"],
+        "ongoing": r["start_date"] is not None and r["start_date"] <= as_of, "available": r["available"], "capacity": r["capacity"],
         "reason": r["reason"], "remarks": _remarks(r["remarks"]),
     } for r in query("SELECT * FROM api.thermal_outages(%s)", (as_of,)) if r["kind"] in THERMAL]
     return out, {"as_of": as_of, "count": len(out), "types": list(THERMAL), "source": "RTE Data, REMIT"}

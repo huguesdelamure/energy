@@ -9,4 +9,4 @@ User=energy
 Group=energy
 ExecStart=/opt/energy/venv/bin/python -I /opt/energy/collector/eco2mix_collect.py update --hours 48
 Nice=10
-TimeoutStartSec=15min
+TimeoutStartSec=30min  # au-delà des 5 essais de 180 s et de leurs attentes (22,5 min)

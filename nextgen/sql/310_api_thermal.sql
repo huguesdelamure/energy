@@ -78,11 +78,15 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   )
   SELECT l.identifier, l.version, l.unit_eic, l.unit_name, l.asset_type, api.thermal_kind(l.fuel_type),
          l.type, l.reason, l.remarks, l.publication, l.start_date, l.end_date,
-         (SELECT min(v.available) FROM raw.rte_unavailability_value v
-          WHERE v.message_id = l.message_id AND v.end_date > p_as_of),
+         -- Disponible au palier en cours ; pour un arrêt à venir, le minimum annoncé (comme api.hydro_outages).
+         coalesce(
+           (SELECT min(v.available) FROM raw.rte_unavailability_value v
+            WHERE v.message_id = l.message_id AND v.start_date <= p_as_of AND v.end_date > p_as_of),
+           (SELECT min(v.available) FROM raw.rte_unavailability_value v
+            WHERE v.message_id = l.message_id AND v.end_date > p_as_of)),
          l.installed_capacity
   FROM latest l
-  WHERE l.status = 'ACTIVE' AND l.end_date > p_as_of
+  WHERE l.status = 'ACTIVE' AND l.end_date > p_as_of AND l.start_date IS NOT NULL
   ORDER BY l.end_date, l.unit_name
 $$;
 

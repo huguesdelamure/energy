@@ -18,6 +18,7 @@ Journal : raw.fetch_log (dataset ECO2MIX_REG, une ligne par jour de passage).
 import argparse
 import json
 import logging
+import math
 import sys
 import time
 import urllib.error
@@ -61,9 +62,10 @@ def number(v):
     if v is None or v == "":
         return None
     try:
-        return float(v)
+        x = float(v)
     except (TypeError, ValueError):
         return None
+    return x if math.isfinite(x) else None  # « nan », « inf » : un NaN en base rendrait le JSON de l'API invalide
 
 
 def rows_of(records: list[dict]) -> list[tuple]:

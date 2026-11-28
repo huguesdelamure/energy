@@ -138,7 +138,14 @@ function renderKpis(slot, plants, outages, signal) {
       const on = (o.value.data ?? []).filter((m) => m.ongoing);
       const eics = new Set(on.map((m) => m.eic || m.unit));
       // Puissance disponible inconnue : message compté, MW non (on ne suppose pas un arrêt complet).
-      const mw = on.reduce((s, m) => s + (m.available == null ? 0 : Math.max(0, (m.capacity ?? 0) - m.available)), 0);
+      // Un groupe visé par plusieurs messages en cours compte une fois : on garde son indisponibilité la plus forte.
+      const byUnit = new Map();
+      for (const m of on) {
+        if (m.available == null) continue;
+        const k = m.eic || m.unit, v = Math.max(0, (m.capacity ?? 0) - m.available);
+        byUnit.set(k, Math.max(byUnit.get(k) ?? 0, v));
+      }
+      const mw = [...byUnit.values()].reduce((a, b) => a + b, 0);
       items.push({ label: "Indisponibilités en cours", value: f.int(eics.size), unit: "groupes", sub: `${f.int(mw)} MW indisponibles, REMIT`, hot: eics.size > 0 });
     } else items.push({ label: "Indisponibilités en cours", value: "–", sub: "données indisponibles" });
     slot.replaceWith(kpis(items));
