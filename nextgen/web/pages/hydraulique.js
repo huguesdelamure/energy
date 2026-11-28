@@ -271,7 +271,7 @@ function drawWall(p, sites, hidden, meta) {
 
   const hiddenCap = hidden.reduce((a, s) => a + (s.capacity ?? 0), 0);
   const nopub = hidden.length
-    ? `<p class="hnopub">Sans production publiée par RTE (groupes CNR notamment), ${hidden.length} sites, ${f.int(hiddenCap)} MW : ${hidden
+    ? `<p class="hnopub">Sans production publiée par RTE (CNR, usines connues par leurs seuls messages REMIT), ${hidden.length} sites, ${f.int(hiddenCap)} MW : ${hidden
       .map((s) => `<b>${f.esc(siteName(s.site))}</b> ${s.capacity == null ? "–" : f.int(s.capacity)} MW`).join(", ")}.</p>`
     : "";
   p.body.innerHTML = `<div class="hwall"><div class="wall-leg">${leg}</div><div class="wall">${html}</div></div>${nopub}`;

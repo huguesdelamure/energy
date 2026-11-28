@@ -78,6 +78,18 @@ def plants(params: dict):
             "last": round(series[last], 1) if last in series else None,
             "outages": outs,
         })
+    # Usines connues seulement par REMIT (Malgovert…) dont le site n'a aucun groupe RTE : listées sans production.
+    for r in query("SELECT * FROM api.hydro_remit_plants()"):
+        site = site_of(r["name"])
+        if site in by_site:
+            continue
+        by_site[site] = []
+        out.append({
+            "site": site, "type": r["kind"], "capacity": r["capacity"], "published": False,
+            "units": [{"eic": r["eic"], "name": r["name"], "capacity": r["capacity"]}],
+            "points": [], "last": None,
+            "outages": sorted(outages.get(r["eic"], []), key=lambda o: o["end"]),
+        })
     out.sort(key=lambda p: (-(p["capacity"] or 0), p["site"]))
     return out, {"from": t0, "last": last, "hours": hours, "now": now, "source": "RTE Data, REMIT"}
 
@@ -86,8 +98,8 @@ def installations(params: dict):
     """Installations hydrauliques du registre ODRÉ de 50 MW et plus (dernier instantané), au centre de leur commune."""
     out = []
     for r in query("SELECT * FROM api.hydro_installations()"):
-        # « G.MAIH-CENTRALE HYDRAULIQUE DE GRAND-MAISON-7 » -> « GRAND-MAISON »
-        m = re.fullmatch(r"[^-]*-CENTRALE HYDRAULIQUE D[E']\s*(.+?)-\d+", r["name"] or "")
+        # « G.MAIH-CENTRALE HYDRAULIQUE DE GRAND-MAISON » (lignes déjà regroupées par centrale) -> « GRAND-MAISON »
+        m = re.fullmatch(r"[^-]*-CENTRALE HYDRAULIQUE D[E']\s*(.+?)(?:-\d+)?", r["name"] or "")
         out.append({
             "name": r["name"], "label": m.group(1) if m else r["name"], "commune": r["commune"],
             "departement": r["departement"], "lat": r["lat"], "lon": r["lon"], "technology": r["technology"],

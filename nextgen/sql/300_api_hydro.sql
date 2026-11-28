@@ -149,14 +149,42 @@ CREATE OR REPLACE FUNCTION api.hydro_installations()
 RETURNS TABLE (name text, commune text, departement text, lat double precision, lon double precision,
                technology text, mw double precision, commissioning date, eic text, gwh_year double precision)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT o.name, o.commune, o.departement, c.lat, c.lon, o.technology, o.kw_installed / 1000, o.commissioning,
-         o.eic, o.kwh_year / 1e6
-  FROM raw.odre_installation o LEFT JOIN raw.commune c ON c.insee = o.insee
-  WHERE o.filiere_code = 'HYDLQ' AND o.kw_installed >= 50000
-    AND o.snapshot = coalesce(
-      (SELECT 'current'::text WHERE EXISTS (SELECT FROM raw.odre_installation WHERE snapshot = 'current')),
-      (SELECT z.snapshot FROM raw.odre_installation z WHERE z.filiere_code = 'HYDLQ' ORDER BY z.year DESC LIMIT 1))
-  ORDER BY o.kw_installed DESC, o.name
+  -- ODRÉ découpe une centrale en lignes « …-6 », « …-3 » (ensembles de groupes) : regroupées par centrale avant le
+  -- seuil de 50 MW (Les Brévières : 64 + 32 MW). Commune, technologie et EIC : ceux de la plus grosse ligne.
+  WITH o AS (
+    SELECT regexp_replace(o.name, '-\d+$', '') AS plant, o.*
+    FROM raw.odre_installation o
+    WHERE o.filiere_code = 'HYDLQ'
+      AND o.snapshot = coalesce(
+        (SELECT 'current'::text WHERE EXISTS (SELECT FROM raw.odre_installation WHERE snapshot = 'current')),
+        (SELECT z.snapshot FROM raw.odre_installation z WHERE z.filiere_code = 'HYDLQ' ORDER BY z.year DESC LIMIT 1))
+  ), g AS (
+    SELECT o.plant, sum(o.kw_installed) AS kw, sum(o.kwh_year) AS kwh, min(o.commissioning) AS commissioning,
+           (array_agg(o.insee ORDER BY o.kw_installed DESC NULLS LAST))[1] AS insee,
+           (array_agg(o.commune ORDER BY o.kw_installed DESC NULLS LAST))[1] AS commune,
+           (array_agg(o.departement ORDER BY o.kw_installed DESC NULLS LAST))[1] AS departement,
+           (array_agg(o.technology ORDER BY o.kw_installed DESC NULLS LAST))[1] AS technology,
+           (array_agg(o.eic ORDER BY o.kw_installed DESC NULLS LAST))[1] AS eic
+    FROM o GROUP BY o.plant
+    HAVING sum(o.kw_installed) >= 50000
+  )
+  SELECT g.plant, g.commune, g.departement, c.lat, c.lon, g.technology, g.kw / 1000, g.commissioning, g.eic, g.kwh / 1e6
+  FROM g LEFT JOIN raw.commune c ON c.insee = g.insee
+  ORDER BY g.kw DESC, g.plant
+$$;
+
+-- Usines hydrauliques connues seulement par REMIT (messages au niveau de l'usine, sans groupe dans raw.rte_unit,
+-- ex. MALGOVERT) : nom, type et capacité du dernier message. RTE n'en publie pas la production.
+CREATE OR REPLACE FUNCTION api.hydro_remit_plants()
+RETURNS TABLE (eic text, name text, kind text, capacity real)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT DISTINCT ON (m.unit_eic) m.unit_eic, m.unit_name,
+         CASE m.fuel_type WHEN 'HYDRO_PUMPED_STORAGE' THEN 'step' WHEN 'HYDRO_WATER_RESERVOIR' THEN 'lac' ELSE 'fil' END,
+         m.installed_capacity
+  FROM raw.rte_unavailability m
+  WHERE m.fuel_type IN ('HYDRO_PUMPED_STORAGE', 'HYDRO_WATER_RESERVOIR', 'HYDRO_RUN_OF_RIVER_AND_POUNDAGE')
+    AND m.unit_eic IS NOT NULL AND NOT EXISTS (SELECT 1 FROM raw.rte_unit u WHERE u.eic = m.unit_eic)
+  ORDER BY m.unit_eic, m.publication DESC
 $$;
 
 -- Remplissage hebdomadaire des réservoirs (ENTSO-E A72, MWh) des pays demandés.
