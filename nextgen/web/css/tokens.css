@@ -81,6 +81,10 @@
   --hydro-lac: oklch(72% 0.13 150); --hydro-step: oklch(70% 0.15 340); --hydro-eclusee: oklch(70% 0.12 290);
   /* Cascade : hausse et baisse, bleu et orange (CVD ΔE 22,5). */
   --wf-up: oklch(62% 0.13 250); --wf-down: oklch(66% 0.15 50);
+  /* Page thermique */
+  /* Fioul : gris acier peu saturé, distinct du gaz (22), du charbon (55), de la biomasse (145), des autres (320) et de
+     l'ambre des arrêts (82). Les autres filières reprennent les --fuel-*. */
+  --thermal-fioul: oklch(72% 0.05 230);
 }
 
 /* Mode jour : mêmes rôles, luminances inversées ; les teintes de données sont assombries pour garder leur
@@ -125,4 +129,5 @@
   --region-neutral: oklch(60% 0.01 262); --region-alt: oklch(45% 0.11 250); --region-one: oklch(58% 0.11 250);
   --hydro-lac: oklch(54% 0.13 150); --hydro-step: oklch(56% 0.16 340); --hydro-eclusee: oklch(54% 0.13 290);
   --wf-up: oklch(52% 0.13 250); --wf-down: oklch(58% 0.15 50);
+  --thermal-fioul: oklch(50% 0.06 230);
 }

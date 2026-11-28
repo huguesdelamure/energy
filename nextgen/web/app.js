@@ -6,6 +6,7 @@ const ROUTES = [
   [/^\/next\/nucleaire\/?$/, "nucleaire"],
   [/^\/next\/nucleaire\/([A-Z]{3}\d)\/?$/i, "tranche"],
   [/^\/next\/hydraulique\/?$/, "hydraulique"],
+  [/^\/next\/thermique\/?$/, "thermique"],
   [/^\/next\/unites\/?$/, "unites"],
   [/^\/next\/europe\/?$/, "europe"],
   [/^\/next\/prix\/?$/, "prix"],
@@ -14,7 +15,7 @@ const ROUTES = [
   [/^\/next\/monde\/?$/, "monde"],
   [/^\/next\/cartes\/?$/, "cartes"],
 ];
-const READY = new Set(["nucleaire", "tranche", "hydraulique", "unites", "europe", "prix", "echanges", "monde", "eolien-solaire", "cartes"]);
+const READY = new Set(["nucleaire", "tranche", "hydraulique", "thermique", "unites", "europe", "prix", "echanges", "monde", "eolien-solaire", "cartes"]);
 
 const app = document.getElementById("app");
 let controller = null;

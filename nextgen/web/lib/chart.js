@@ -45,6 +45,14 @@ export function timeTicks(t0, t1, width) {
       if (t >= t1) break;
       out.push([t, m === 1 ? String(y) : f.month(t)]);
     }
+  } else if (span <= 3 * DAY) {
+    // Trois jours au plus : heures rondes de Paris (pas de 1 à 12 h), le jour à minuit.
+    const HOUR = 3600000;
+    const step = [1, 2, 3, 6, 12].find((s) => span / (s * HOUR) <= max) ?? 24;
+    for (let t = Math.ceil(t0 / HOUR) * HOUR + (t0 % HOUR === 0 ? HOUR : 0); t < t1; t += HOUR) {
+      const hh = +f.hm(t).slice(0, 2);
+      if (hh % step === 0) out.push([t, hh === 0 ? f.day(t) : `${hh} h`]);
+    }
   } else {
     const step = Math.max(1, Math.ceil(span / DAY / max));
     const [y, m, d] = parts(t0);

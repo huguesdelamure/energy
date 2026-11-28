@@ -16,6 +16,7 @@
 @import url("./pages/cartes.css");
 @import url("./pages/nucleaire.css");
 @import url("./pages/hydraulique.css");
+@import url("./pages/thermique.css");
 
 body { font-size: var(--text-sm); line-height: 1.45; font-variant-numeric: tabular-nums; }
 a { color: inherit; }

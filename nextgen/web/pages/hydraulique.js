@@ -75,6 +75,7 @@ export async function render(app, { signal }) {
     note: "MW, production horaire publiée par RTE, échelle de 0 à la capacité de chaque site",
     legend: '<span><i class="sw line"></i>Production horaire (négatif : pompage)</span><span><i class="sw off"></i>Groupes indisponibles en ce moment (REMIT)</span>',
   });
+  const regP = panel({ title: "Hydraulique régionale en direct", note: "" });
   const mapP = panel({ title: "Carte des installations", note: "registre ODRÉ, installations de 50 MW et plus" });
   const instP = panel({ title: "Installations", note: "", readout: false });
   const stepP = panel({ title: "STEP et prix", note: "" });
@@ -83,7 +84,7 @@ export async function render(app, { signal }) {
   const outP = panel({ title: "Indisponibilités hydrauliques", note: "", readout: false });
 
   const g1 = h('<div class="grid one"></div>');
-  g1.append(wallP.el);
+  g1.append(wallP.el, regP.el);
   const g2 = h('<div class="grid even"></div>');
   g2.append(mapP.el, instP.el);
   const g3 = h('<div class="grid one"></div>');
@@ -108,6 +109,7 @@ export async function render(app, { signal }) {
 
   renderKpis(kpiSlot, { plants24, outages, yearly, resFR }, signal);
   renderWall(wallP, plants24, signal);
+  renderRegional(regP, signal, stopper(stops));
   renderMap(mapP, instP, installs, signal, stopper(stops));
   renderStep(stepP, signal, stopper(stops));
   renderYearly(yearP, yearly, signal, stopper(stops));
@@ -323,6 +325,58 @@ function drawWall(p, sites, hidden, meta) {
   });
   w.addEventListener("pointerleave", () => show(null));
   show(null);
+}
+
+// --- Hydraulique régionale en direct -------------------------------------------------------------------------------
+
+const Q15 = 15 * 60000;
+
+function renderRegional(p, signal, st) {
+  let region = /^\d{2}$/.test(query().region ?? "") ? query().region : "84";
+  let hours = ["24", "72", "168"].includes(query().regional) ? query().regional : "24";
+  const sel = h('<select class="ctl-select" aria-label="Région"></select>');
+  let names = { 84: "Auvergne-Rhône-Alpes" };
+  const fill = (list) => {
+    for (const r of list) names[r.code] = r.name;
+    const codes = [...new Set([region, ...Object.keys(names)])];
+    sel.innerHTML = codes.map((c) => [c, names[c] ?? `région ${c}`]).sort((a, b) => a[1].localeCompare(b[1], "fr"))
+      .map(([c, l]) => `<option value="${f.esc(c)}"${c === region ? " selected" : ""}>${f.esc(l)}</option>`).join("");
+  };
+  fill([]);
+  sel.addEventListener("change", () => { region = sel.value; setQuery({ region: region === "84" ? null : region }); draw(); });
+  const tools = h('<div class="tools"></div>');
+  tools.append(sel, choice("Fenêtre régionale", [["24", "24 h"], ["72", "72 h"], ["168", "7 j"]], hours, (v) => { hours = v; setQuery({ regional: v === "24" ? null : v }); draw(); }));
+  p.tools.append(tools);
+  const draw = () => load(p.body, () => get("hydro/regional", { region, hours }, signal), (res) => {
+    st.reset();
+    const d = res.data ?? {};
+    fill(d.regions ?? []);
+    const name = d.name ?? names[region] ?? `région ${region}`;
+    p.note.textContent = `${name}, MW, pas de 15 min`;
+    const times = (d.times ?? []).map(t);
+    const hyd = d.hydraulique ?? [], pump = d.pompage ?? [];
+    p.el.querySelector(".legend")?.remove();
+    if (res.meta?.collected === false || !times.length) return empty(p.body, "Collecte en cours.", "Les données temps réel de cette région ne sont pas encore chargées.");
+    // Le pompage arrive déjà négatif (consommation des STEP).
+    const [lo] = f.extent(pump, 0, 0);
+    const [, hi] = f.extent(hyd, 0, 0);
+    const mw = (v) => `${f.int(v)} MW`;
+    let li = times.length - 1;
+    while (li > 0 && hyd[li] == null && pump[li] == null) li--;
+    const idle = `Dernier quart d’heure <b>${f.dateTime(times[li])}</b> hydraulique <b>${hyd[li] == null ? "–" : mw(hyd[li])}</b> pompage <b>${pump[li] == null ? "–" : mw(pump[li])}</b> ; survoler pour lire`;
+    p.el.append(h('<div class="legend"><span><i class="sw ln" style="--c: var(--color-series)"></i>Production hydraulique (MW)</span><span><i class="sw ln" style="--c: var(--hydro-step)"></i>Pompage des STEP (MW, vers le bas)</span><span>RTE éCO2mix régional temps réel, 15 min ; inclut toutes les centrales de la région, pas seulement celles de plus de 100 MW</span></div>'));
+    p.body.innerHTML = '<div class="pb chart"></div>';
+    st.add(timeChart(p.body.firstChild, {
+      x0: times[0], x1: times.at(-1) + Q15, yMin: lo < 0 ? lo * 1.08 : 0, yMax: Math.max(1, hi) * 1.05, height: 200, yFmt: f.int,
+      refs: lo < 0 ? [{ v: 0 }] : [],
+      series: [
+        { points: times.map((x, i) => [x, hyd[i] ?? null]), cls: "s1", color: "var(--color-series)", label: "hydraulique", fmt: mw },
+        { points: times.map((x, i) => [x, pump[i] ?? null]), cls: "s1", color: "var(--hydro-step)", label: "pompage", fmt: mw },
+      ],
+      readout: p.readout, tFmt: f.dateTime, idle, ariaLabel: `Production hydraulique et pompage, ${name}`,
+    }));
+  }, { signal });
+  draw();
 }
 
 // --- Carte et tableau des installations ----------------------------------------------------------------------------
