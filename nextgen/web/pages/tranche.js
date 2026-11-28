@@ -2,10 +2,14 @@
 import { get, t } from "../lib/api.js";
 import { timeChart } from "../lib/chart.js";
 import * as f from "../lib/fmt.js";
-import { choice, empty, h, kpis, load, panel, query, setQuery } from "../lib/ui.js";
+import { choice, freeRange, empty, h, kpis, load, panel, query, setQuery } from "../lib/ui.js";
 
 const DAY = 86400000;
+
 const PERIODS = [["3m", "3 mois", 92], ["1a", "1 an", 365], ["5a", "5 ans", 5 * 365], ["tout", "depuis 2015", null]];
+
+// Plage libre (?du=&au=) : courbe production et disponibilité, messages REMIT.
+export const FREE_RANGE = true;
 
 export async function render(app, { args: [code], signal }) {
   code = code.toUpperCase();
@@ -14,6 +18,9 @@ export async function render(app, { args: [code], signal }) {
   let period = PERIODS.find((p) => p[0] === q.periode) ? q.periode : "1a";
   let allVersions = q.versions === "toutes";
   let showAll = false;
+  // Date d'état REMIT de la courbe de disponibilité (variable « unav » du dashboard Unit availability).
+  let etat = (/^\d{4}-\d{2}-\d{2}$/.test(q.etat || "") && f.validDate(q.etat)) ? q.etat : "";
+  const today = f.parisDay();
 
   const head = h(`<div class="title"><a class="crumb" href="/next/nucleaire">Parc nucléaire</a><h1>${code}</h1><p></p></div>`);
   const kpiSlot = h("<div></div>");
@@ -23,7 +30,15 @@ export async function render(app, { args: [code], signal }) {
     legend: '<span><i class="sw parea"></i>Production</span><span><i class="sw a1"></i>Disponibilité, dernière version REMIT</span><span><i class="sw dash"></i>Installée</span>',
   });
   const msgs = panel({ title: "Messages REMIT", note: "", readout: false });
-  ch.tools.append(choice("Période", PERIODS.map(([v, l]) => [v, l]), period, (v) => { period = v; setQuery({ periode: v }); draw(); }));
+  const date = h(`<label class="asof">état au <input class="ctl-select" type="date" min="2015-01-01" max="${today}" value="${etat || today}" aria-label="Date d’état REMIT"></label>`);
+  date.querySelector("input").addEventListener("change", (e) => {
+    etat = e.target.value && e.target.value < today ? e.target.value : "";
+    setQuery({ etat: etat || null });
+    draw();
+  });
+  const chTools = h('<div class="tools"></div>');
+  chTools.append(date, choice("Période", PERIODS.map(([v, l]) => [v, l]), period, (v) => { period = v; setQuery({ periode: v }); draw(); }));
+  ch.tools.append(chTools);
   msgs.tools.append(choice("Versions", [["derniere", "dernière version"], ["toutes", "toutes les versions"]], allVersions ? "toutes" : "derniere", (v) => {
     allVersions = v === "toutes";
     setQuery({ versions: allVersions ? "toutes" : null });
@@ -36,9 +51,10 @@ export async function render(app, { args: [code], signal }) {
   function draw() {
     const now = Date.now();
     const days = PERIODS.find((p) => p[0] === period)[2];
-    const from = days ? new Date(now - days * DAY) : new Date("2015-01-01T00:00:00Z");
-    const to = new Date(now + 120 * DAY);
-    const res = get("nuclear/unit", { unit: code, from: from.toISOString(), to: to.toISOString() }, signal);
+    const fr = freeRange();
+    const from = fr?.from ?? (days ? new Date(now - days * DAY) : new Date("2015-01-01T00:00:00Z"));
+    const to = fr?.to ?? new Date(now + 120 * DAY);
+    const res = get("nuclear/unit", { unit: code, from: from.toISOString(), to: to.toISOString(), as_of: etat || null }, signal);
 
     load(ch.body, () => res, (r) => {
       const { unit: u, generation, availability } = r.data;
@@ -65,7 +81,7 @@ export async function render(app, { args: [code], signal }) {
         band: daily ? { points: past.map(([a, , lo, hi]) => [a, lo, hi]) } : null,
         series: [
           { points: gen.map(([a, v]) => [a, v]), cls: "parea", label: daily ? "production moy." : "production", fmt: (v) => `${f.int(v)} MW` },
-          { points: av, step: true, cls: "a1", label: "disponible", fmt: (v) => `${f.int(v)} MW` },
+          { points: av, step: true, cls: "a1", label: etat ? `disponible, connu le ${f.date(Date.parse(etat))}` : "disponible", fmt: (v) => `${f.int(v)} MW` },
         ],
         readout: ch.readout, tFmt: daily ? f.date : f.dateTime, ariaLabel: `Production et disponibilité de ${code}`,
       });

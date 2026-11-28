@@ -8,23 +8,60 @@ const dHM = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, hour: "2-digit", mi
 const dMon = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, month: "short" });
 const dMonY = new Intl.DateTimeFormat("fr-FR", { timeZone: TZ, month: "short", year: "2-digit" });
 
-export const int = (n) => (n == null || Number.isNaN(n) ? "–" : nf0.format(Math.round(n)));
-export const dec1 = (n) => (n == null || Number.isNaN(n) ? "–" : nf1.format(n));
-export const pct = (x) => (x == null ? "–" : nf1.format(x * 100));
-export const gw = (mw) => (mw == null ? "–" : nf1.format(mw / 1000));
-export const day = (t) => dDM.format(new Date(t));
-export const date = (t) => dDMY.format(new Date(t));
-export const hm = (t) => dHM.format(new Date(t));
-export const dateTime = (t) => `${dDMY.format(new Date(t))} ${dHM.format(new Date(t))}`;
-export const month = (t) => dMon.format(new Date(t));
-export const monthYear = (t) => dMonY.format(new Date(t));
+const ok = (n) => n != null && Number.isFinite(n);
+const okDate = (t) => t != null && t !== "" && Number.isFinite(new Date(t).getTime());
+export const int = (n) => (ok(n) ? nf0.format(Math.round(n)) : "–");
+export const dec1 = (n) => (ok(n) ? nf1.format(n) : "–");
+export const pct = (x) => (ok(x) ? nf1.format(x * 100) : "–");
+export const gw = (mw) => (ok(mw) ? nf1.format(mw / 1000) : "–");
+// Dates : une date invalide (paramètre d'URL mal formé, valeur absente) s'affiche « – » au lieu de lever.
+export const day = (t) => (okDate(t) ? dDM.format(new Date(t)) : "–");
+export const date = (t) => (okDate(t) ? dDMY.format(new Date(t)) : "–");
+export const hm = (t) => (okDate(t) ? dHM.format(new Date(t)) : "–");
+export const dateTime = (t) => (okDate(t) ? `${dDMY.format(new Date(t))} ${dHM.format(new Date(t))}` : "–");
+export const month = (t) => (okDate(t) ? dMon.format(new Date(t)) : "–");
+export const monthYear = (t) => (okDate(t) ? dMonY.format(new Date(t)) : "–");
+export const validDate = okDate;
+
+// Heure de Paris, quel que soit le fuseau du navigateur.
+export const DAY = 86400000;
+const dParts = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+// Décalage de Paris par rapport à UTC (ms) à l'instant t.
+export function parisOffset(t) {
+  const p = Object.fromEntries(dParts.formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(t / 1000) * 1000;
+}
+// Jour civil de Paris « AAAA-MM-JJ » contenant l'instant t (défaut : maintenant).
+export const parisDay = (t = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(new Date(t));
+// Instant de minuit à Paris pour un jour « AAAA-MM-JJ » (ou le jour contenant l'instant t).
+export function parisMidnight(d) {
+  const s = typeof d === "string" ? d : parisDay(d);
+  const utc = Date.parse(`${s}T00:00:00Z`);
+  return utc - parisOffset(utc - parisOffset(utc));
+}
+// Bornes d'un tableau sans étaler (Math.min(...a) déborde la pile au-delà de ~100 000 valeurs) ; null ignorés.
+export function extent(values, lo = Infinity, hi = -Infinity) {
+  for (const v of values) {
+    if (v == null || !Number.isFinite(v)) continue;
+    if (v < lo) lo = v;
+    if (v > hi) hi = v;
+  }
+  return lo <= hi ? [lo, hi] : [0, 1];
+}
+
+// Durée lisible : minutes, heures, puis jours.
+export const duration = (ms) => {
+  if (!(ms >= 0)) return "–";
+  if (ms < 3600000) return `${Math.round(ms / 60000)} min`;
+  if (ms < 2 * 86400000) return `${Math.round(ms / 3600000)} h`;
+  return `${Math.round(ms / 86400000)} j`;
+};
 export const days = (ms) => `${Math.round(ms / 86400000)} j`;
 
 export const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 // Libellés REMIT
-export const outageType = (t) => ({ PLANNED: "programmé", UNPLANNED: "fortuit", FORCED: "fortuit" })[t] ?? (t || "");
 export const outageReason = (r) =>
   ({
     COMPLEMENTARY_INFORMATION: "information complémentaire",

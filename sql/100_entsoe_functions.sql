@@ -16,13 +16,16 @@ RETURNS TABLE (code text, domain_id smallint) LANGUAGE sql STABLE AS $$
 $$;
 
 -- Production horaire moyenne (MW) par domaine et filière.
+-- Une ligne sans production mais avec consommation vaut 0 MW produit : jusqu'au 19/12/2024, ENTSO-E ne publie
+-- qu'un sens par pas pour les STEP (et certaines filières), l'autre restant NULL. Ignorer ces lignes faisait la
+-- moyenne sur les seuls pas de production et surestimait le turbinage (France 2019 : 8,7 TWh au lieu de 5,0).
 CREATE OR REPLACE FUNCTION raw.gen_hourly(domains smallint[], ptypes production_type[], t_from timestamptz, t_to timestamptz)
 RETURNS TABLE (t timestamptz, domain_id smallint, ptype production_type, mw double precision)
 LANGUAGE sql STABLE AS $$
-  SELECT time_bucket('1 hour', g.time), g.domain_id, g.ptype, avg(g.gen)
+  SELECT time_bucket('1 hour', g.time), g.domain_id, g.ptype, avg(coalesce(g.gen, 0))
   FROM raw.generation g
   WHERE g.domain_id = ANY(domains) AND g.ptype = ANY(ptypes)
-    AND g.time >= t_from AND g.time < t_to AND g.gen IS NOT NULL
+    AND g.time >= t_from AND g.time < t_to AND (g.gen IS NOT NULL OR g.cons IS NOT NULL)
   GROUP BY 1, 2, 3
 $$;
 
@@ -141,10 +144,12 @@ CREATE OR REPLACE FUNCTION entsoe.generation_per_countries(countries text[], pro
   t_from timestamptz, t_to timestamptz)
 RETURNS TABLE ("time" timestamptz, metric text, value double precision) LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = pg_catalog, public AS $$
-  SELECT g.time, c.code || ' ' || g.ptype, g.gen * 1000
+  -- Pas de consommation seule = production nulle (voir raw.gen_hourly).
+  SELECT g.time, c.code || ' ' || g.ptype, coalesce(g.gen, 0) * 1000
   FROM raw.country_domains(countries) c
   JOIN raw.generation g ON g.domain_id = c.domain_id
-  WHERE g.ptype::text = ANY(production_types) AND g.time >= t_from AND g.time < t_to AND g.gen IS NOT NULL
+  WHERE g.ptype::text = ANY(production_types) AND g.time >= t_from AND g.time < t_to
+    AND (g.gen IS NOT NULL OR g.cons IS NOT NULL)
   ORDER BY 1
 $$;
 

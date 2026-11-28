@@ -1,0 +1,12 @@
+[Unit]
+Description=Collecte ENTSO-E A72 (remplissage des réservoirs, 28 derniers jours)
+After=postgresql.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=energy
+Group=energy
+ExecStart=/opt/energy/venv/bin/python -I /opt/energy/collector/entsoe_collect.py update --dataset A72
+Nice=10
+TimeoutStartSec=20min

@@ -1,0 +1,27 @@
+/* Page unites : production par unité (RTE, ENTSO-E), variations, facteur de charge. */
+h2.section { font-size: var(--text-sm); font-weight: 800; color: var(--color-ink-2); margin-top: var(--space-xl); max-width: none; }
+.readout.wrap { white-space: normal; min-height: 3.2em; }
+svg .ufaint path { fill: none; stroke: var(--color-series-3); stroke-width: 1; stroke-opacity: 0.55; }
+svg .ufocus { fill: none; stroke: var(--color-accent-2); stroke-width: 2; }
+svg .dbar.up rect { fill: var(--cat-3); stroke: var(--color-paper); stroke-width: 0.5; }
+svg .dbar.down rect { fill: var(--cat-2); stroke: var(--color-paper); stroke-width: 0.5; }
+.utbl tbody tr { cursor: pointer; }
+.utbl tbody tr:hover td { background: var(--color-paper-3); }
+.utbl tbody tr.sel td { background: var(--color-paper-3); color: var(--color-ink); font-weight: 500; }
+.utbl tbody tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--color-accent-2); }
+.utbl tbody tr[data-low] td:last-child { color: var(--color-off); }
+.upick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-sm) var(--space-md); padding: var(--space-sm) var(--space-md); }
+.upick fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.upick fieldset:last-child { grid-column: 1 / -1; }
+.upick legend { color: var(--color-muted); font-size: var(--text-xs); padding: 0 0 var(--space-2xs); }
+.upick .cnt { margin-left: var(--space-xs); }
+.upick .chips { display: flex; flex-wrap: wrap; gap: var(--space-3xs) var(--space-sm); font-size: var(--text-xs); }
+.upick label { display: inline-flex; align-items: center; gap: var(--space-2xs); cursor: pointer; color: var(--color-ink-2); }
+.upick input[type="checkbox"] { accent-color: var(--color-accent); margin: 0; }
+.upick input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.upick .ufilter { width: min(100%, 22rem); margin-bottom: var(--space-xs); }
+.upick .ulist { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: var(--space-3xs) var(--space-md); max-height: 13rem; overflow-y: auto; font-size: var(--text-xs); border-top: var(--rule-hair) solid var(--color-rule); padding-top: var(--space-xs); }
+@media (max-width: 48rem) { .upick { grid-template-columns: minmax(0, 1fr); } }
+.upick .muted { color: var(--color-muted); }
+.utbl-wrap, .panel .tbl-wrap:has(.utbl) { max-height: 30rem; overflow-y: auto; }
+.utbl thead th { background: var(--color-paper-2); }

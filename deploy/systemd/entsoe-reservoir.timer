@@ -1,0 +1,10 @@
+[Unit]
+Description=Remplissage des réservoirs ENTSO-E (A72), quotidien
+
+[Timer]
+OnCalendar=*-*-* 07:40
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,33 +1,62 @@
 """Accès base et outils communs aux endpoints."""
+import queue
 import threading
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 
 import psycopg
 from psycopg.rows import dict_row
 
-_local = threading.local()
+# Pool borné : le serveur crée un thread par requête, une connexion par thread en ouvrirait une par requête. Six
+# connexions au plus (le rôle energy_api en autorise 8) ; au-delà, la requête attend son tour puis renvoie 503.
+POOL_SIZE = 6
+_pool: queue.LifoQueue = queue.LifoQueue()
+_slots = threading.BoundedSemaphore(POOL_SIZE)
 
 
 class BadRequest(ValueError):
     """Paramètre invalide : renvoyé en 400 avec son message."""
 
 
-def connection() -> psycopg.Connection:
-    conn = getattr(_local, "conn", None)
-    if conn is None or conn.closed or conn.broken:
-        conn = psycopg.connect(autocommit=True, application_name="energy-nextgen")
-        _local.conn = conn
-    return conn
+class Busy(RuntimeError):
+    """Toutes les connexions sont occupées : renvoyé en 503."""
 
 
-def reset():
-    _local.conn = None
+@contextmanager
+def connection():
+    if not _slots.acquire(timeout=20):
+        raise Busy("serveur occupé, réessayer")
+    conn = None
+    try:
+        try:
+            conn = _pool.get_nowait()
+        except queue.Empty:
+            pass
+        if conn is None or conn.closed or conn.broken:
+            conn = psycopg.connect(autocommit=True, application_name="energy-nextgen", connect_timeout=5)
+        yield conn
+    except BaseException:
+        if conn is not None:
+            conn.close()  # état incertain (délai dépassé, coupure) : on ne la remet pas dans le pool
+            conn = None
+        raise
+    finally:
+        if conn is not None and not conn.closed:
+            _pool.put(conn)
+        _slots.release()
 
 
 def query(sql: str, params=()) -> list[dict]:
-    with connection().cursor(row_factory=dict_row) as cur:
-        cur.execute(sql, params)
-        return cur.fetchall()
+    # Une connexion du pool peut être morte (redémarrage de PostgreSQL) : un second essai sur une connexion neuve.
+    # Pas pour un délai dépassé (QueryCanceled), qui se reproduirait.
+    for attempt in (1, 2):
+        try:
+            with connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+                cur.execute(sql, params)
+                return cur.fetchall()
+        except psycopg.OperationalError as e:
+            if attempt == 2 or isinstance(e, psycopg.errors.QueryCanceled):
+                raise
 
 
 def param_time(params: dict, name: str, default: datetime) -> datetime:
@@ -36,9 +65,11 @@ def param_time(params: dict, name: str, default: datetime) -> datetime:
     if not v:
         return default
     try:
-        t = datetime.fromisoformat(v)
+        t = datetime.fromisoformat(v.replace(" ", "+"))  # « +01:00 » non encodé arrive en « 01:00 » précédé d'un espace
     except ValueError:
         raise BadRequest(f"{name} : date ISO attendue") from None
+    if not 2000 <= t.year <= 2100:  # évite les débordements de date (0001-01-01 moins un délai)
+        raise BadRequest(f"{name} : date hors de 2000-2100")
     return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 

@@ -1,0 +1,38 @@
+/* Hallmark · feuille de page, le tampon et les dérogations sont dans css/app.css */
+/* Page hydraulique : mur des aménagements, étiquettes de type, tableaux des installations et des indisponibilités. */
+
+/* Mur : mêmes cellules que le mur nucléaire, sans lien ; noms de sites longs coupés proprement. */
+/* Piste unique bornée : un nom long ne doit pas élargir la cellule au-delà de sa colonne. */
+.hwall .cell { grid-template-columns: minmax(0, 1fr); }
+.hwall .ch b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hwall .ch .tag { flex: none; margin-left: auto; }
+/* Colonnes un peu plus larges que le mur nucléaire : noms de sites et « n groupes arrêtés, retour JJ/MM » tiennent. */
+.hwall .wall { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.hwall .cg { height: 110px; }
+.hwall .mw.pump { color: var(--hydro-step); }
+.hwall .pct.pump { color: var(--hydro-step); }
+.hwall svg .z { stroke: var(--color-ink-2); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.hnopub { padding: var(--space-xs) var(--space-md) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); color: var(--color-muted); }
+.hnopub b { color: var(--color-ink-2); font-weight: 500; }
+
+/* Étiquette de type de centrale, colorée par --pc. */
+.tag.ht { border-color: var(--pc); color: var(--pc); }
+
+/* Tableaux : en-têtes triables, défilement vertical. */
+.hscroll { max-height: 560px; overflow: auto; }
+.tbl .sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; transition: color var(--dur-micro) steps(1); }
+.tbl .sort:hover { color: var(--color-ink); }
+.tbl .sort:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.tbl th[aria-sort] .sort { color: var(--color-ink); }
+.tbl td.nw { white-space: nowrap; }
+
+/* STEP et prix : sous-titre de la carte de chaleur. */
+.hsub { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2xs) var(--space-md); padding: var(--space-xs) var(--space-md) 0; border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); color: var(--color-muted); }
+.hsub b { color: var(--color-ink); font-weight: 500; }
+.hchart-lbl { padding: var(--space-xs) var(--space-md) 0; font-size: var(--text-xs); color: var(--color-muted); }
+.hchart-lbl + .pb { padding-top: var(--space-2xs); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tbl .sort { transition: none; }
+}
+@media (max-width: 40rem) { .hwall .wall { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }

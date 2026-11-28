@@ -2,7 +2,8 @@
 """Collecte ENTSO-E Transparency -> PostgreSQL (schéma raw).
 
     entsoe_collect.py backfill A75 [--since 2015-01-01] [--key EIC]
-    entsoe_collect.py update [--days 3]
+    entsoe_collect.py update [--days 3]   (tous les jeux sauf A68 et A72)
+    entsoe_collect.py update --dataset A72   (réservoirs, hebdomadaire : 28 jours au moins, timer quotidien)
 
 Chaque requête (jeu, domaine ou frontière, période) est tracée dans raw.fetch_log.
 Le backfill saute les périodes déjà collectées et consolidées ; update re-collecte
@@ -38,10 +39,14 @@ DATASETS = {
     "A65":   ({"documentType": "A65", "processType": "A16"}, "year", ("cty", "bzn", "cta")),
     "A68":   ({"documentType": "A68", "processType": "A33"}, "year", ("cty", "bzn")),
     "A69":   ({"documentType": "A69", "processType": "A01"}, "year", ("bzn",)),
+    # Remplissage des réservoirs : publié au niveau pays, y compris pour les pays à plusieurs zones (NO vérifié).
+    "A72":   ({"documentType": "A72", "processType": "A16"}, "year", ("cty",)),
     "A11":   ({"documentType": "A11"}, "year", None),
     "A09":   ({"documentType": "A09", "contract_MarketAgreement.Type": "A05"}, "year", None),
     "A09DA": ({"documentType": "A09", "contract_MarketAgreement.Type": "A01"}, "year", None),
 }
+# Fenêtre minimale du mode update, en jours, pour les jeux à pas long.
+UPDATE_MIN_DAYS = {"A72": 28}
 FLOW_KIND = {"A11": "physical", "A09": "commercial", "A09DA": "commercial_day_ahead"}
 
 
@@ -223,6 +228,11 @@ class Store:
                     elif dataset == "A69":
                         if m["psr"] in self.ptype:
                             rows.append((t, self.domain[key], self.ptype[m["psr"]], dur, v))
+                    elif dataset == "A72":
+                        # Semaine datée du lundi 00:00 local : 22:00 ou 23:00 UTC la veille selon la fenêtre
+                        # demandée. Ramenée au jour UTC le plus proche, la clé ne dépend plus de la requête.
+                        day = (t + timedelta(hours=12)).date()
+                        rows.append((datetime(day.year, day.month, day.day, tzinfo=UTC), self.domain[key], dur, v))
                     else:  # flux
                         src, dst = key.split(">")
                         rows.append((t, FLOW_KIND[dataset], self.domain[src], self.domain[dst], dur, v))
@@ -244,6 +254,8 @@ class Store:
             elif dataset == "A69":
                 n = upsert(cur, "raw.generation_forecast", ["time", "domain_id", "ptype", "dur", "value"],
                            ["domain_id", "ptype", "time"], rows)
+            elif dataset == "A72":
+                n = upsert(cur, "raw.reservoir", ["time", "domain_id", "dur", "mwh"], ["domain_id", "time"], rows)
             else:
                 n = upsert(cur, "raw.flow", ["time", "kind", "from_id", "to_id", "dur", "value"],
                            ["kind", "from_id", "to_id", "time"], rows)
@@ -314,7 +326,7 @@ def params_for(dataset, key, start, end):
     p = dict(DATASETS[dataset][0])
     p["periodStart"] = start.strftime("%Y%m%d%H%M")
     p["periodEnd"] = end.strftime("%Y%m%d%H%M")
-    if dataset in ("A75", "A73", "A68", "A69"):
+    if dataset in ("A75", "A73", "A68", "A69", "A72"):
         p["in_Domain"] = key
     elif dataset == "A44":
         p["in_Domain"] = p["out_Domain"] = key
@@ -373,8 +385,10 @@ def main():
             keys = [args.key] if args.key else store.keys(args.dataset)
             run(api, store, args.dataset, keys, since, until, args.force)
         else:
-            since = datetime(now.year, now.month, now.day, tzinfo=UTC) - timedelta(days=args.days)
-            for ds in args.dataset or [d for d in DATASETS if d != "A68"]:
+            today = datetime(now.year, now.month, now.day, tzinfo=UTC)
+            # A68 (annuel) et A72 (hebdomadaire) ont leurs propres timers, moins fréquents.
+            for ds in args.dataset or [d for d in DATASETS if d not in ("A68", "A72")]:
+                since = today - timedelta(days=max(args.days, UPDATE_MIN_DAYS.get(ds, 0)))
                 # Fenêtre courte en update : on interroge [since, demain[ d'un bloc, même pour A73 (jour par jour).
                 if DATASETS[ds][1] == "day":
                     run(api, store, ds, store.keys(ds), since, tomorrow, True)

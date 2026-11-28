@@ -1,0 +1,18 @@
+/* Page prix : réglages de panneau, carte des zones, profils de prix capturé. */
+.ptools { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; }
+
+/* Prix capturé : seconde zone en tirets, prévisions J-1 en trait fin. */
+svg .thin { stroke-width: 1; }
+.caplegend { display: inline-flex; flex-wrap: wrap; gap: var(--space-3xs) var(--space-md); white-space: normal; }
+.caplegend span { display: inline-flex; align-items: center; gap: var(--space-2xs); }
+.profiles { border-bottom: var(--rule-hair) solid var(--color-rule); padding: var(--space-xs) var(--space-md); font-size: var(--text-xs); }
+.profiles summary { cursor: pointer; color: var(--color-ink-2); }
+.profiles summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.pgroups { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-md); padding-top: var(--space-xs); }
+.pgroups fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-3xs) var(--space-md); align-content: flex-start; }
+.pgroups legend { color: var(--color-muted); padding: 0 0 var(--space-3xs); width: 100%; }
+.pgroups label { display: inline-flex; gap: var(--space-2xs); align-items: center; color: var(--color-ink-2); cursor: pointer; }
+.pgroups input { accent-color: var(--color-accent); }
+.pgroups input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+@media (max-width: 48rem) { .pgroups { grid-template-columns: minmax(0, 1fr); } }
+.heatleg .negsw { display: inline-block; width: 10px; height: 8px; background: var(--heat-neg); }

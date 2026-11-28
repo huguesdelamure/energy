@@ -1,0 +1,44 @@
+[Unit]
+Description=API energy nextgen (/next/api/), lecture seule via le rôle energy_api
+After=postgresql.service
+Wants=postgresql.service
+
+[Service]
+User=energy
+Group=energy
+# PGHOST, PGDATABASE, PGUSER=energy_api, PGPASSFILE=/etc/energy/api.pgpass
+EnvironmentFile=/etc/energy/nextgen.env
+# Pas de -I : il retirerait le dossier du script du chemin d'import (modules db, nuclear…).
+ExecStart=/opt/energy/venv/bin/python -s /opt/energy/nextgen/api/server.py --bind 127.0.0.1 --port 8090
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+TasksMax=128
+ProtectProc=invisible
+CapabilityBoundingSet=
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+UMask=0077
+# Cache LRU de 96 Mo + réponses en cours.
+MemoryMax=512M
+# Cartes : liste des jours de rasters disponibles (lecture seule).
+Environment=ENERGY_STATIC=/srv/energy/static
+
+[Install]
+WantedBy=multi-user.target

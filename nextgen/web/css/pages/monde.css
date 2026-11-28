@@ -1,0 +1,30 @@
+/* Page monde. */
+.pg-monde .ctls { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-md); align-items: end; padding: var(--space-xs) var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.pg-monde .ctl { display: inline-flex; flex-direction: column; gap: var(--space-3xs); font-size: var(--text-xs); color: var(--color-muted); }
+.pg-monde .ctl select { max-width: 22rem; }
+.pg-monde .skip { align-items: center; }
+.pg-monde .skip .ctl { flex-direction: row; align-items: center; gap: var(--space-xs); }
+.pg-monde .skipn { font-size: var(--text-xs); color: var(--color-ink-2); min-width: 9em; }
+.pg-monde .ctl-range { width: 14rem; accent-color: var(--color-accent); }
+.pg-monde .ctl-range:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.pg-monde .fa-note { padding: var(--space-xs) var(--space-md) var(--space-sm); color: var(--color-muted); font-size: var(--text-xs); }
+
+svg .mos { stroke: var(--color-paper); stroke-width: 0.5; }
+svg .mos.rg-africa { fill: var(--region-africa); } svg .mos.rg-asia { fill: var(--region-asia); }
+svg .mos.rg-latam { fill: var(--region-latam); } svg .mos.rg-europe { fill: var(--region-europe); }
+svg .mos.rg-na { fill: var(--region-na); } svg .mos.rg-oceania, svg .mos.rg-other { fill: var(--region-neutral); }
+svg .mos.rg-me { fill: url(#mos-hatch); }
+svg .mos.rg-one { fill: var(--region-one); } svg .mos.rg-alt { fill: var(--region-alt); }
+svg .mos-hatch-bg { fill: var(--color-paper-3); } svg .mos-hatch-ln { stroke: var(--region-neutral); stroke-width: 2.2; }
+svg .mos-cur { fill: none; stroke: var(--color-ink); stroke-width: 1.5; pointer-events: none; }
+svg .mos-lab { fill: var(--color-paper); font-size: 9px; text-anchor: middle; pointer-events: none; }
+.mos-sw.rg-africa { background: var(--region-africa); } .mos-sw.rg-asia { background: var(--region-asia); }
+.mos-sw.rg-latam { background: var(--region-latam); } .mos-sw.rg-europe { background: var(--region-europe); }
+.mos-sw.rg-na { background: var(--region-na); } .mos-sw.rg-oceania { background: var(--region-neutral); }
+.mos-sw.rg-me { background: repeating-linear-gradient(135deg, var(--region-neutral) 0 2px, var(--color-paper-3) 2px 4px); }
+
+svg .wf.up { fill: var(--wf-up); } svg .wf.down { fill: var(--wf-down); }
+svg .wf-link { stroke: var(--color-ink-rule); stroke-width: 1; stroke-dasharray: 2 2; }
+svg .wf-val { fill: var(--color-ink); text-anchor: middle; font-size: 10px; }
+svg .wf-lab { fill: var(--color-ink-2); text-anchor: middle; }
+svg .wf-note { fill: var(--color-muted); text-anchor: middle; font-size: 9px; }

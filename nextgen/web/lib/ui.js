@@ -1,5 +1,5 @@
 // Briques d'interface : panneaux, indicateurs, choix, états de chargement, réglages dans l'URL.
-import { esc } from "./fmt.js";
+import { DAY, esc, parisDay, parisMidnight, validDate } from "./fmt.js";
 
 export function h(html) {
   const t = document.createElement("template");
@@ -42,14 +42,17 @@ export function empty(body, what, hint = "") {
 
 // Charge une région : squelette, puis rendu ou message d'erreur avec relance.
 export async function load(body, fetcher, render, { rows = 0, signal } = {}) {
+  // Numéro de chargement par région : quand on change vite de réglage, seule la dernière réponse est rendue.
   const run = async () => {
+    const seq = (body.loadSeq = (body.loadSeq ?? 0) + 1);
+    const stale = () => signal?.aborted || body.loadSeq !== seq;
     loading(body, rows);
     try {
       const res = await fetcher();
-      if (signal?.aborted) return;
+      if (stale()) return;
       render(res);
     } catch (e) {
-      if (e.name === "AbortError" || signal?.aborted) return;
+      if (e.name === "AbortError" || stale()) return;
       console.error(e);
       failed(body, e, run);
     }
@@ -89,4 +92,39 @@ export function setQuery(patch) {
   for (const [k, v] of Object.entries(patch)) v == null || v === "" ? q.delete(k) : q.set(k, v);
   const s = q.toString();
   history.replaceState(history.state, "", location.pathname + (s ? `?${s}` : ""));
+}
+
+// Plage libre « du … au … » (?du=AAAA-MM-JJ&au=AAAA-MM-JJ, jours de Paris, « au » inclus), équivalent du sélecteur de
+// temps global de Grafana. Les pages qui la gèrent l'utilisent à la place de leurs périodes prédéfinies.
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+export function freeRange() {
+  const q = new URLSearchParams(location.search);
+  const du = q.get("du"), au = q.get("au");
+  if (!ISO_DAY.test(du || "") || !ISO_DAY.test(au || "") || !validDate(du) || !validDate(au) || du > au) return null;
+  // Fin = minuit du lendemain à Paris (23 ou 25 h les jours de changement d'heure, pas « minuit + 24 h »).
+  const next = new Date(Date.parse(`${au}T00:00:00Z`) + DAY).toISOString().slice(0, 10);
+  const from = parisMidnight(du), to = parisMidnight(next);
+  return { du, au, from: new Date(from), to: new Date(to), days: Math.round((to - from) / DAY) };
+}
+
+// Contrôle de la plage libre, affiché par le routeur au-dessus des pages qui la gèrent.
+export function freeRangeControl(onChange) {
+  const r = freeRange();
+  const today = parisDay();
+  const el = h(`<form class="frange" aria-label="Période libre">
+    <span class="lbl">Période libre</span>
+    <label>du <input type="date" name="du" min="2015-01-01" max="${today}" value="${r?.du ?? ""}" required></label>
+    <label>au <input type="date" name="au" min="2015-01-01" max="${today}" value="${r?.au ?? ""}" required></label>
+    <button class="btn" type="submit">Appliquer</button>
+    ${r ? '<button class="btn" type="button" data-clear>Revenir aux périodes</button><span class="note">les choix de période des panneaux sont ignorés</span>' : ""}
+  </form>`);
+  el.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const du = el.du.value, au = el.au.value;
+    if (!du || !au || du > au) return;
+    setQuery({ du, au });
+    onChange();
+  });
+  el.querySelector("[data-clear]")?.addEventListener("click", () => { setQuery({ du: null, au: null }); onChange(); });
+  return el;
 }

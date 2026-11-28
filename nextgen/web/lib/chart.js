@@ -29,7 +29,8 @@ export function timeTicks(t0, t1, width) {
     const g = (k) => +p.find((x) => x.type === k).value;
     return [g("year"), g("month"), g("day")];
   };
-  const at = (y, m, d) => Date.parse(`${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}T00:00:00+01:00`);
+  // Minuit de Paris (+01:00 l'hiver, +02:00 l'été) : les graduations tombent sur les jours civils des agrégats.
+  const at = (y, m, d) => f.parisMidnight(`${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
   const out = [];
   if (span > 3 * 365 * DAY) {
     let [y] = parts(t0);
@@ -52,14 +53,14 @@ export function timeTicks(t0, t1, width) {
   return out;
 }
 
-function svgEl(tag, attrs = {}) {
+export function svgEl(tag, attrs = {}) {
   const e = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v);
   return e;
 }
 
 // Rend à la largeur du conteneur et retrace au redimensionnement ; renvoie une fonction d'arrêt.
-function responsive(container, draw) {
+export function responsive(container, draw) {
   let w = 0;
   const run = () => {
     const nw = Math.round(container.clientWidth);
@@ -95,7 +96,8 @@ function stepValue(points, t) {
 /**
  * Série(s) temporelle(s).
  * opts: { x0, x1, yMin=0, yMax, height=180, yFmt, series: [{ points: [[t, v], ...], cls: "s1"|"s2"|"s3"|"area"|"step",
- *         step: bool, label, fmt }], band: { points: [[t, lo, hi]] }, refs: [{ v, label }], now, readout, ariaLabel }
+ *         step: bool, label, fmt, color: "var(--cat-1)" (trait, optionnel), dash: bool, tail: bool,
+ *         fill: couleur de remplissage (cls "layer", empilement), own: valeurs lues au survol à la place des points }], band: { points: [[t, lo, hi]] }, refs: [{ v, label }], now, readout, ariaLabel }
  */
 export function timeChart(container, opts) {
   const { x0, x1, height = 180, yMin = 0, yFmt = (v) => f.int(v / 1000), series, band, refs = [], now, readout, ariaLabel = "" } = opts;
@@ -114,6 +116,7 @@ export function timeChart(container, opts) {
       svg.append(tx);
     }
     for (const [t, label] of timeTicks(x0, x1, w - pad.l)) {
+      if (sx(t) > w - 36) continue; // libellé qui serait coupé au bord droit
       const tx = svgEl("text", { x: sx(t) + 3, y: height - 4 });
       tx.textContent = label;
       svg.append(svgEl("line", { class: "grid-l", x1: sx(t), x2: sx(t), y1: height - pad.b, y2: height - pad.b + 4 }), tx);
@@ -133,13 +136,15 @@ export function timeChart(container, opts) {
         if (s.step && pen) d += `H${x}V${y}`;
         else d += `${pen ? "L" : "M"}${x},${y}`;
         pen = true;
-        if (s.step && i === s.points.length - 1) d += `H${sx(x1).toFixed(1)}`;
+        if (s.step && s.tail !== false && i === s.points.length - 1) d += `H${sx(x1).toFixed(1)}`;
       });
       if (s.cls === "area" || s.cls === "parea") {
         const first = s.points.find((p) => p[1] != null);
         d += `V${sy(yMin)}H${sx(first[0]).toFixed(1)}Z`;
       }
-      svg.append(svgEl("path", { class: s.cls || "s1", d }));
+      if (s.cls === "layer") d += `V${sy(yMin)}H${sx(s.points[0][0]).toFixed(1)}Z`; // couche empilée : refermée sur l'axe
+      const st = [s.color ? `stroke: ${s.color}` : "", s.fill ? `fill: ${s.fill}` : "", s.dash ? "stroke-dasharray: 5 3" : ""].filter(Boolean).join("; ");
+      svg.append(svgEl("path", { class: s.cls || "s1", d, style: st || null }));
     }
     for (const r of refs) {
       svg.append(svgEl("line", { class: "capl", x1: pad.l, x2: w - pad.r, y1: sy(r.v), y2: sy(r.v) }));
@@ -159,14 +164,14 @@ export function timeChart(container, opts) {
           if (s.step) return [s, stepValue(s.points, t), t];
           const i = bisect(s.points, t);
           const j = i > 0 && Math.abs(s.points[i - 1][0] - t) < Math.abs(s.points[i][0] - t) ? i - 1 : i;
-          return [s, s.points[j]?.[1], s.points[j]?.[0]];
+          return [s, s.own ? s.own[j] : s.points[j]?.[1], s.points[j]?.[0]];
         });
         const tt = parts.find(([s]) => !s.step)?.[2] ?? t;
         cursor.setAttribute("x1", sx(tt));
         cursor.setAttribute("x2", sx(tt));
         cursor.setAttribute("visibility", "visible");
         readout.innerHTML = `<b>${opts.tFmt ? opts.tFmt(tt) : f.dateTime(tt)}</b> ${parts
-          .map(([s, v]) => `${s.label} <b>${v == null ? "–" : (s.fmt || f.int)(v)}</b>`)
+          .map(([s, v]) => `${f.esc(s.label)} <b>${v == null ? "–" : (s.fmt || f.int)(v)}</b>`)
           .join(" ")}`;
       };
       hit.addEventListener("pointermove", move);
@@ -237,12 +242,12 @@ export function matrix(container, { rows, x0, x1, now, readout }) {
         hover.setAttribute("visibility", "visible");
         const t = x0 + ((px - LABEL) / (w - LABEL)) * (x1 - x0);
         if (px < LABEL) {
-          readout.innerHTML = `<b>${r.code}</b> ${r.title}`;
+          readout.innerHTML = `<b>${f.esc(r.code)}</b> ${f.esc(r.title)}`;
           return;
         }
         const st = r.steps.find(([a, b2]) => a <= t && t < b2);
         const v = st ? st[2] : r.cap;
-        readout.innerHTML = `<b>${r.code}</b> ${f.date(t)} <b>${f.int(v)}</b> / ${f.int(r.cap)} MW${st ? (st[3] ? " fortuit" : " programmé") : ""}${t > now ? ", annoncé" : ""}`;
+        readout.innerHTML = `<b>${f.esc(r.code)}</b> ${f.date(t)} <b>${f.int(v)}</b> / ${f.int(r.cap)} MW${st ? (st[3] ? " fortuit" : " programmé") : ""}${t > now ? ", annoncé" : ""}`;
       });
       svg.addEventListener("pointerleave", () => {
         hover.setAttribute("visibility", "hidden");

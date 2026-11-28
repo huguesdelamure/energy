@@ -4,8 +4,18 @@
 /* Hallmark · pre-emit critique: P2 H2 E3 S3 R2 V2 · weakest: H, an app screen has no hero; the status row carries the first reading */
 /* waive 64: mono is the theme's material (Wayfind) */
 /* waive data-viz single-accent: amber marks unavailability, cobalt marks production; both are declared roles */
+/* Hallmark · waive 24b · .wall .cg and .wall .xl align with the 34px Y-label column of the mini charts · data geometry, not spacing */
 @import url("./tokens.css");
 @import url("./base.css");
+@import url("./pages/unites.css");
+@import url("./pages/europe.css");
+@import url("./pages/prix.css");
+@import url("./pages/echanges.css");
+@import url("./pages/monde.css");
+@import url("./pages/eolien-solaire.css");
+@import url("./pages/cartes.css");
+@import url("./pages/nucleaire.css");
+@import url("./pages/hydraulique.css");
 
 body { font-size: var(--text-sm); line-height: 1.45; font-variant-numeric: tabular-nums; }
 a { color: inherit; }
@@ -94,6 +104,7 @@ svg .parea { fill: var(--color-series); fill-opacity: 0.22; stroke: var(--color-
 svg .a1 { fill: none; stroke: var(--color-off); stroke-width: 1.5; }
 svg .a2 { fill: none; stroke: var(--color-reduced); stroke-width: 1.25; }
 svg .a3 { fill: none; stroke: var(--color-ink-2); stroke-width: 1; stroke-dasharray: 4 3; }
+svg .layer { stroke-width: 1; fill-opacity: 0.85; stroke-linejoin: round; }
 svg .area { fill: var(--color-area); stroke: var(--color-off); stroke-width: 1.25; }
 svg .step { fill: none; stroke: var(--color-off); stroke-width: 1.25; }
 svg .cursor { stroke: var(--color-ink-2); stroke-width: 1; }
@@ -112,29 +123,29 @@ svg a:focus-visible rect.on { stroke: var(--color-focus); stroke-width: 1; }
 
 /* Mur des tranches */
 .tools { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.wall-leg { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-lg); padding: var(--space-xs) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-xs); color: var(--color-muted); }
+.wall-leg .lp { display: flex; align-items: baseline; gap: var(--space-xs); }
+.wall-leg .lp i { align-self: center; width: 12px; height: 12px; background: var(--pc); }
+.wall-leg .lp b { color: var(--color-ink); font-weight: 800; }
+.wall-leg .gv b { color: var(--pc); font-weight: 800; }
 .wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); gap: 1px; background: var(--color-rule); border-top: var(--rule-hair) solid var(--color-rule); }
-.wall .grp { display: flex; flex-direction: column; gap: var(--space-3xs); padding: var(--space-xs) var(--space-sm); background: var(--color-paper); color: var(--color-muted); font-size: var(--text-xs); }
-.wall .grp b { color: var(--color-ink); font-weight: 800; font-size: var(--text-xl); letter-spacing: -0.02em; line-height: 1.1; margin-bottom: var(--space-2xs); }
-.wall .grp .gv b { color: var(--color-ink); font-size: var(--text-sm); font-weight: 800; margin: 0; }
-.wall .grp .gp { margin-top: auto; font-size: var(--text-lg); font-weight: 800; color: var(--color-ink-2); }
 .wall .cell { display: grid; gap: var(--space-3xs); padding: var(--space-xs) var(--space-sm) var(--space-xs); background: var(--color-paper-2); text-decoration: none; min-width: 0; transition: background-color var(--dur-micro) steps(1); }
 .wall .cell:hover { background: var(--color-paper-3); color: var(--color-ink); }
 .wall .cell:active { background: var(--color-ink-rule); }
 .wall .cell:focus-visible { outline-offset: -2px; }
 .wall .ch { display: flex; align-items: baseline; gap: var(--space-xs); font-size: var(--text-xs); }
 .wall .ch b { font-weight: 800; font-size: var(--text-sm); }
-.wall .tag { padding: 0 var(--space-2xs); border: var(--rule-hair) solid var(--color-ink-rule); font-size: var(--text-2xs); color: var(--color-ink-2); }
+.wall .tag { padding: 0 var(--space-2xs); border: var(--rule-hair) solid var(--pc); font-size: var(--text-2xs); color: var(--pc); }
 .wall .pn { margin-left: auto; color: var(--color-muted); font-size: var(--text-2xs); }
 .wall .cv { display: flex; align-items: baseline; gap: var(--space-2xs); }
 .wall .mw { font-weight: 800; font-size: var(--text-lg); letter-spacing: -0.02em; }
 .wall .un { font-size: var(--text-2xs); color: var(--color-muted); }
 .wall .pct { margin-left: auto; font-size: var(--text-xs); color: var(--color-ink-2); }
 .wall .flag { font-size: var(--text-2xs); color: var(--color-off); min-height: 1.3em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wall .cg { position: relative; height: 72px; margin-left: 34px; }
+.wall .cg { position: relative; height: 96px; margin-left: 34px; }
+.wall .yl { position: absolute; right: calc(100% + 4px); transform: translateY(-50%); font-size: var(--text-2xs); color: var(--color-muted); line-height: 1; }
+.wall .yl.pnl { color: var(--color-ink-2); }
 .wall .cg svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.wall .yt, .wall .yb { position: absolute; right: calc(100% + 4px); font-size: var(--text-2xs); color: var(--color-muted); line-height: 1; }
-.wall .yt { top: calc(100% * (1 - 1 / 1.08) - 0.4em); }
-.wall .yb { bottom: -0.4em; }
 .wall .xl { display: flex; justify-content: space-between; margin-left: 34px; font-size: var(--text-2xs); color: var(--color-muted); }
 .wall svg .g { stroke: var(--color-ink-rule); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .wall svg .g.h { stroke: var(--color-rule); stroke-dasharray: 2 3; }
@@ -154,7 +165,9 @@ svg a:focus-visible rect.on { stroke: var(--color-focus); stroke-width: 1; }
 .tbl tr:last-child td { border-bottom: 0; }
 .tbl td a { text-decoration: none; font-weight: 500; }
 .tbl td a:hover { text-decoration: underline; }
-.tbl .wrap { white-space: normal; max-width: 48ch; color: var(--color-muted); }
+.tbl .wrap { white-space: normal; min-width: 32ch; max-width: 48ch; color: var(--color-muted); }
+.tbl.dense th, .tbl.dense td { padding-inline: var(--space-xs); }
+.tbl .clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .tbl tr.muted td { color: var(--color-muted); }
 .tag { display: inline-block; padding: 0 var(--space-2xs); border: var(--rule-hair) solid var(--color-ink-rule); font-size: var(--text-2xs); font-weight: 500; }
 .tag.forced { border-color: var(--color-off); color: var(--color-off); }
@@ -173,3 +186,101 @@ svg a:focus-visible rect.on { stroke: var(--color-focus); stroke-width: 1; }
 
 @media (max-width: 80rem) { .grid, .grid.even { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 40rem) { .fresh { display: none; } .kpi .v { font-size: var(--text-lg); } }
+
+/* Mix par filière : aires empilées, consommation en trait, légende qui sert aussi de lecture. */
+.fuel-nucleaire { --c: var(--fuel-nucleaire); } .fuel-charbon { --c: var(--fuel-charbon); }
+.fuel-hydraulique { --c: var(--fuel-hydraulique); } .fuel-bio { --c: var(--fuel-bio); }
+.fuel-autres { --c: var(--fuel-autres); } .fuel-gaz { --c: var(--fuel-gaz); }
+.fuel-eolien { --c: var(--fuel-eolien); } .fuel-solaire { --c: var(--fuel-solaire); }
+.fuel-stockage { --c: var(--fuel-stockage); }
+svg .stk { fill: var(--c); stroke: var(--color-paper); stroke-width: 1; stroke-linejoin: round; }
+svg .stk.fuel-stockage { stroke: none; }
+svg .load { fill: none; stroke: var(--fuel-load); stroke-width: 1.5; stroke-dasharray: 4 3; }
+svg .zero { stroke: var(--color-ink-rule); stroke-width: 1; }
+svg .unit { fill: var(--color-muted); }
+.mixwrap { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; }
+.mixleg { border-left: var(--rule-hair) solid var(--color-rule); padding: var(--space-xs) 0; font-size: var(--text-xs); }
+.mixleg table { width: 100%; border-collapse: collapse; }
+.mixleg thead td { color: var(--color-muted); }
+.mixleg td { padding: var(--space-3xs) var(--space-xs); color: var(--color-ink-2); white-space: nowrap; }
+.mixleg td.n { text-align: right; color: var(--color-ink); font-variant-numeric: tabular-nums; }
+.mixleg td.p { text-align: right; color: var(--color-muted); width: 3em; padding-right: var(--space-sm); font-variant-numeric: tabular-nums; }
+.mixleg tr.sep td { border-top: var(--rule-hair) solid var(--color-rule); padding-top: var(--space-2xs); }
+.mixleg .sw { background: var(--c); }
+.mixleg .sw.ld { height: 0; background: none; border-top: 2px dashed var(--fuel-load); }
+.mixleg .t { padding: 0 var(--space-sm) var(--space-2xs); color: var(--color-muted); }
+.mixleg .t b { color: var(--color-ink); font-weight: 500; }
+.ctl-select { font: inherit; font-size: var(--text-xs); color: var(--color-ink); background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-ink-rule); padding: var(--space-3xs) var(--space-xs); border-radius: 0; }
+.ctl-select:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+@media (max-width: 48rem) { .mixwrap { grid-template-columns: minmax(0, 1fr); } .mixleg { border-left: 0; border-top: var(--rule-hair) solid var(--color-rule); } }
+
+/* Prix : sélecteur de zones (couleur par emplacement), tableau des zones avec plage min, moyenne, max. */
+.zpick { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-md); padding: var(--space-xs) var(--space-md); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.zslot { display: inline-flex; align-items: center; gap: var(--space-2xs); }
+.zslot .sw { width: 12px; height: 3px; }
+svg .thick { stroke-width: 2.5; }
+.ptbl td.rng, .ptbl th.rng { width: 34%; min-width: 10rem; }
+.ptbl th.rng span { color: var(--color-muted); font-weight: 400; margin-left: var(--space-xs); }
+.ptbl td.rng svg { width: 100%; height: 12px; display: block; margin-top: var(--space-3xs); }
+.ptbl td.rng .r { stroke: var(--color-ink-rule); stroke-width: 4; }
+.ptbl td.rng .m { stroke: var(--color-ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.ptbl td.rng .z { stroke: var(--color-muted); stroke-width: 1; stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+.ptbl tr.sel td:first-child { color: var(--color-ink); font-weight: 800; }
+.ptbl td { padding-block: var(--space-3xs); font-variant-numeric: tabular-nums; }
+svg .stk.flat { stroke: none; }
+
+/* Graphiques génériques : courbes XY, cartes de chaleur. */
+svg .xyl { fill: none; stroke-linejoin: round; }
+svg .xyarea { opacity: 0.18; stroke: none; }
+svg .xtick { text-anchor: middle; }
+svg .axt { fill: var(--color-muted); }
+svg .hcur { fill: none; stroke: var(--color-ink); stroke-width: 1; }
+.heatleg { display: inline-flex; align-items: center; gap: var(--space-xs); }
+.heatleg i { display: inline-block; width: 120px; height: 8px; }
+@media (max-width: 48rem) { .nav { flex-wrap: wrap; overflow-x: visible; } .nav a { padding: var(--space-2xs) var(--space-xs); } }
+
+/* Cartes d'Europe (Prix, Échanges) : pays hors zones en fond, zones colorées par leur prix, disques pour les zones partielles d'un pays. */
+.emap { display: block; width: 100%; height: auto; max-height: 520px; margin: 0 auto; }
+.emap .cbg { fill: var(--color-paper-3); stroke: var(--color-ink-rule); stroke-width: 0.6; }
+.emap .cz { stroke: var(--color-paper); stroke-width: 0.8; }
+.emap .zd { stroke: var(--color-paper); stroke-width: 1.5; }
+.emap .zl text { font-size: 11px; fill: var(--color-ink); text-anchor: middle; paint-order: stroke; stroke: var(--color-paper); stroke-width: 2.5px; pointer-events: none; }
+.mapctl { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-md) var(--space-sm); }
+.mapctl .trange { flex: 1; min-width: 0; accent-color: var(--color-accent); }
+.mapctl .trange:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.mapctl .when { font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; }
+
+@media (max-width: 48rem) { .readout { white-space: normal; } }
+
+/* Pastilles et puces communes à plusieurs pages. Pastille colorée par la variable --c (style="--c: …"). */
+.sw[style*="--c:"] { background: var(--c); }
+.sw.ln { height: 0; background: none; border-top: 2px solid var(--c); width: 16px; }
+.sw.ln.dash { border-top-style: dashed; }
+.sw.ln.dot { border-top-style: dotted; }
+.chips { display: inline-flex; flex-wrap: wrap; gap: var(--space-2xs); }
+.chip { display: inline-flex; align-items: center; gap: var(--space-2xs); background: var(--color-paper-3); color: var(--color-ink); border: var(--rule-hair) solid var(--color-ink-rule); font: inherit; font-size: var(--text-xs); padding: var(--space-3xs) var(--space-xs); cursor: pointer; transition: background-color var(--dur-micro) steps(1); }
+.chip:hover { background: var(--color-ink-rule); }
+.chip:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.chip .sw { width: 12px; height: 3px; }
+/* Rampe en cases (Cartes) : la règle générique .heatleg i ne doit pas l'écraser. */
+.heatleg i.ramp { display: inline-flex; width: 140px; }
+.heatleg i.ramp b { flex: 1; }
+
+/* Plage libre (du … au …), commune aux pages datées. */
+.frange { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-sm); padding-top: var(--space-md); font-size: var(--text-xs); color: var(--color-muted); }
+.frange .lbl { color: var(--color-ink-2); }
+.frange label { display: inline-flex; align-items: center; gap: var(--space-2xs); }
+.frange input { font: inherit; color: var(--color-ink); background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-ink-rule); padding: var(--space-3xs) var(--space-xs); color-scheme: dark; }
+.frange input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.frange .note { color: var(--color-accent-2); }
+/* Styles de trait d'une série (zone, filière) : plein, tirets, pointillés. */
+svg .zdash { stroke-dasharray: 6 4; }
+svg .zdot { stroke-dasharray: 1.5 3; stroke-linecap: round; }
+svg .zmix { stroke-dasharray: 10 3 2 3; }
+svg .zlong { stroke-dasharray: 14 5; }
+svg .zsparse { stroke-dasharray: 3 6; }
+.sw.zdash { background-image: repeating-linear-gradient(90deg, transparent 0 6px, var(--color-paper) 6px 9px); }
+.sw.zdot { background-image: repeating-linear-gradient(90deg, transparent 0 2px, var(--color-paper) 2px 5px); }
+.sw.zmix { background-image: repeating-linear-gradient(90deg, transparent 0 7px, var(--color-paper) 7px 9px, transparent 9px 11px, var(--color-paper) 11px 13px); }
+.sw.zlong { background-image: repeating-linear-gradient(90deg, transparent 0 10px, var(--color-paper) 10px 13px); }
+.sw.zsparse { background-image: repeating-linear-gradient(90deg, transparent 0 2px, var(--color-paper) 2px 6px); }

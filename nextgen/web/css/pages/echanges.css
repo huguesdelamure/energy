@@ -1,0 +1,12 @@
+/* Page échanges : réglages, carte des flux (les styles communs de carte .emap, .mapctl, .zl sont dans prix.css). */
+.xtools { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-sm); align-items: center; }
+.fmap .fl-edge { fill: none; stroke: var(--color-ink-2); stroke-opacity: 0.75; stroke-linecap: round; }
+.fmap .fl-edge:hover { stroke: var(--color-ink); stroke-opacity: 1; }
+.fmap .fl-head { fill: var(--color-ink-2); }
+.fmap .fl-node { stroke: var(--color-paper); stroke-width: 1.5; }
+.fmap .zl text { font-size: 10px; fill: var(--color-ink-2); }
+.fl-leg { display: inline-flex; align-items: center; gap: var(--space-xs); white-space: normal; }
+.fl-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.fl-leg i.exp { background: var(--heat-hi); }
+.fl-leg i.imp { background: var(--heat-neg); }
+.tnote { padding: var(--space-xs) var(--space-md) var(--space-sm); color: var(--color-muted); font-size: var(--text-xs); }

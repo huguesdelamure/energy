@@ -1,0 +1,19 @@
+/* Page éolien et solaire. */
+.pg-es .es-ctl { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-md); align-items: end; padding: var(--space-sm) var(--space-md); }
+.pg-es fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-sm); align-items: center; }
+.pg-es legend { font-size: var(--text-xs); color: var(--color-muted); padding: 0; margin-bottom: var(--space-3xs); width: 100%; }
+.pg-es .chk { display: inline-flex; gap: var(--space-2xs); align-items: center; font-size: var(--text-xs); color: var(--color-ink-2); cursor: pointer; }
+.pg-es .chk input { accent-color: var(--color-accent); }
+.pg-es .chk input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.pg-es .ctl { display: inline-flex; flex-direction: column; gap: var(--space-3xs); font-size: var(--text-xs); color: var(--color-muted); }
+.pg-es .ctl-num { font: inherit; font-size: var(--text-xs); width: 6.5em; color: var(--color-ink); background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-ink-rule); padding: var(--space-3xs) var(--space-xs); }
+.pg-es .ctl-num:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.pg-es .es-err { color: var(--color-error); font-size: var(--text-xs); }
+.pg-es .es-src { color: var(--color-muted); font-size: var(--text-xs); max-width: 90ch; }
+.pg-es .sw.es-odre { height: 3px; background: var(--es-odre); }
+.pg-es .sw.es-irena { height: 0; border-top: 2px dashed var(--es-irena); }
+svg .vio { fill: var(--es-violin); stroke: var(--es-odre); stroke-width: 1; }
+svg .vio-mean { stroke: var(--color-ink); stroke-width: 1.5; }
+svg .vio-pt { fill: var(--es-point); opacity: 0.55; }
+svg .vio-cur { fill: none; stroke: var(--color-ink); stroke-width: 1.5; pointer-events: none; }
+.pg-es .es-share { color: var(--color-muted); }

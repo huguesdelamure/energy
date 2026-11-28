@@ -1,13 +1,14 @@
 """API en lecture seule d'energy nextgen.
 
 GET /next/api/<endpoint>?<params> -> {"meta": {...}, "data": ...}
-Bibliothèque standard + psycopg (déjà utilisé par les collecteurs). Une connexion par thread, rôle energy_api
-(EXECUTE sur api.* seulement). Réponses gardées 5 minutes en mémoire.
+Bibliothèque standard + psycopg (déjà utilisé par les collecteurs). Pool de 6 connexions, rôle energy_api
+(EXECUTE sur api.* et les fonctions Grafana). Réponses gardées 5 minutes en mémoire (LRU borné en octets).
 
 Connexion : variables libpq habituelles (PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSFILE...).
 En local, --web sert aussi le front sous /next/ pour travailler sans Apache.
 """
 import argparse
+from collections import OrderedDict
 import json
 import logging
 import mimetypes
@@ -17,30 +18,70 @@ from datetime import date, datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import psycopg
 
 import db
+import europe
+import flows
+import hydro
+import maps
 import nuclear
+import prices
+import renewables
+import units
+import world
 
 log = logging.getLogger("energy-api")
 PREFIX = "/next/api/"
 CACHE_TTL = 300
-CACHE_MAX = 500
+CACHE_BYTES = 96 * 1024 * 1024  # LRU borné en octets (clés comprises) : tient dans MemoryMax du service
+ERROR_TTL = 15  # 500 et 504 gardés brièvement : les requêtes identiques en attente ne rejouent pas une requête qui échoue
+# Même politique que deploy/apache-next.conf, appliquée au front local pour que les tests la vérifient.
+CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+MAX_QUERY = 2048  # les URL du front font moins de 1 Ko ; au-delà, refus (clés de cache géantes)
 
-ROUTES = {
-    "nuclear/status": nuclear.status,
-    "nuclear/production": nuclear.production,
-    "nuclear/availability": nuclear.availability,
-    "nuclear/unit": nuclear.unit,
-    "nuclear/yearly": nuclear.yearly,
-    "nuclear/recent": nuclear.recent,
-}
+# Chaque module déclare ses routes ; un nom en double est une erreur de développement.
+ROUTES: dict = {}
+for _m in (nuclear, units, europe, prices, flows, world, renewables, maps, hydro):
+    assert not ROUTES.keys() & _m.ROUTES.keys(), _m.__name__
+    ROUTES.update(_m.ROUTES)
 
 
-_cache: dict[str, tuple[float, bytes]] = {}
+_cache: OrderedDict[str, tuple[float, int, bytes]] = OrderedDict()  # clé -> (expiration, statut, corps)
+_cache_size = 0
+_cache_puts = 0
 _cache_lock = threading.Lock()
+# Une seule exécution par clé froide : les requêtes identiques simultanées attendent la première (expiration du
+# cache avec plusieurs visiteurs) au lieu de saturer le pool de connexions.
+_inflight: dict[str, threading.Lock] = {}
+
+
+def cache_get(key: str, now: float) -> tuple[float, int, bytes] | None:
+    with _cache_lock:
+        hit = _cache.get(key)
+        if hit and hit[0] > now:
+            _cache.move_to_end(key)
+            return hit
+    return None
+
+
+def cache_put(key: str, now: float, status: int, body: bytes, ttl: float):
+    global _cache_size, _cache_puts
+    with _cache_lock:
+        old = _cache.pop(key, None)
+        if old:
+            _cache_size -= len(key) + len(old[2])
+        _cache[key] = (now + ttl, status, body)
+        _cache_size += len(key) + len(body)
+        _cache_puts += 1
+        if _cache_puts % 256 == 0:  # purge des entrées expirées, que l'ordre LRU ne fait pas sortir d'elles-mêmes
+            for k in [k for k, v in _cache.items() if v[0] <= now]:
+                _cache_size -= len(k) + len(_cache.pop(k)[2])
+        while _cache_size > CACHE_BYTES and _cache:
+            k, (_, _, b) = _cache.popitem(last=False)
+            _cache_size -= len(k) + len(b)
 
 
 def to_json(obj):
@@ -51,14 +92,19 @@ def to_json(obj):
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "energy-nextgen"
+    timeout = 60  # client muet : le thread est libéré
     web_root: Path | None = None
+    static_root: Path | None = None
 
     def log_message(self, fmt, *args):
         log.info("%s %s", self.address_string(), fmt % args)
 
-    def send(self, status: int, body: bytes, ctype: str, cache: str = "no-store"):
+    def send(self, status: int, body: bytes, ctype: str, cache: str = "no-store", csp: bool = False):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if csp:
+            self.send_header("Content-Security-Policy", CSP)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", cache)
         self.end_headers()
@@ -73,6 +119,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.api(url)
         if self.web_root and url.path.startswith("/next"):
             return self.static(url.path[len("/next"):])
+        if self.static_root and url.path.startswith("/static/"):
+            return self.static_file(url.path[len("/static/"):])
         self.error(HTTPStatus.NOT_FOUND, "introuvable")
 
     def api(self, url):
@@ -80,29 +128,55 @@ class Handler(BaseHTTPRequestHandler):
         handler = ROUTES.get(name)
         if not handler:
             return self.error(HTTPStatus.NOT_FOUND, f"endpoint inconnu : {name}")
-        key = f"{name}?{url.query}"
-        now = time.monotonic()
-        with _cache_lock:
-            hit = _cache.get(key)
-        if hit and hit[0] > now:
-            return self.send(200, hit[1], "application/json", f"public, max-age={CACHE_TTL}")
+        if len(url.query) > MAX_QUERY:
+            return self.error(HTTPStatus.BAD_REQUEST, "paramètres trop longs")
         params = {k: v[-1] for k, v in parse_qs(url.query).items()}
+        key = f"{name}?{urlencode(sorted(params.items()))}"  # clé normalisée : l'ordre des paramètres ne compte pas
+        if not (hit := cache_get(key, time.monotonic())):
+            with _cache_lock:
+                lock = _inflight.setdefault(key, threading.Lock())
+            with lock:
+                try:
+                    if not (hit := cache_get(key, time.monotonic())):
+                        status, body = self.run(handler, params, key)
+                        if status in (200, 500, 504):
+                            cache_put(key, time.monotonic(), status, body, CACHE_TTL if status == 200 else ERROR_TTL)
+                        hit = (time.monotonic() + CACHE_TTL, status, body)
+                finally:
+                    # Les requêtes en attente sur ce verrou relisent le cache en le prenant ; les suivantes repartent à neuf.
+                    with _cache_lock:
+                        if _inflight.get(key) is lock:
+                            del _inflight[key]
+        expires, status, body = hit
+        cache = f"public, max-age={max(0, int(expires - time.monotonic()))}" if status == 200 else "no-store"
+        self.send(status, body, "application/json", cache)
+
+    @staticmethod
+    def run(handler, params: dict, key: str) -> tuple[int, bytes]:
+        def err(status, message):
+            return status, json.dumps({"error": message}).encode()
         try:
             data, meta = handler(params)
         except db.BadRequest as e:
-            return self.error(HTTPStatus.BAD_REQUEST, str(e))
+            return err(HTTPStatus.BAD_REQUEST, str(e))
+        except db.Busy as e:
+            return err(HTTPStatus.SERVICE_UNAVAILABLE, str(e))
         except psycopg.errors.QueryCanceled:
-            return self.error(HTTPStatus.GATEWAY_TIMEOUT, "requête trop longue, réduire la période")
-        except psycopg.Error:
-            log.exception("base de données")
-            db.reset()
-            return self.error(HTTPStatus.SERVICE_UNAVAILABLE, "base de données indisponible")
-        body = json.dumps({"meta": meta, "data": data}, default=to_json, separators=(",", ":")).encode()
-        with _cache_lock:
-            if len(_cache) >= CACHE_MAX:
-                _cache.clear()
-            _cache[key] = (now + CACHE_TTL, body)
-        self.send(200, body, "application/json", f"public, max-age={CACHE_TTL}")
+            return err(HTTPStatus.GATEWAY_TIMEOUT, "requête trop longue, réduire la période")
+        except psycopg.OperationalError:
+            log.exception("base de données : %s", key)
+            return err(HTTPStatus.SERVICE_UNAVAILABLE, "base de données indisponible")
+        except Exception:
+            log.exception("erreur interne : %s", key)
+            return err(HTTPStatus.INTERNAL_SERVER_ERROR, "erreur interne")
+        return 200, json.dumps({"meta": meta, "data": data}, default=to_json, separators=(",", ":")).encode()
+
+    def static_file(self, path: str):
+        """Fichiers des cartes (développement) : en prod, Apache sert /static/ depuis /srv/energy/static."""
+        target = (self.static_root / path).resolve()
+        if not target.is_relative_to(self.static_root) or not target.is_file():
+            return self.error(HTTPStatus.NOT_FOUND, "introuvable")
+        self.send(200, target.read_bytes(), mimetypes.guess_type(target.name)[0] or "application/octet-stream")
 
     def static(self, path: str):
         """Front local (développement) : /next/<page>/... retombe sur index.html, routage côté client."""
@@ -113,7 +187,7 @@ class Handler(BaseHTTPRequestHandler):
         ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
         if ctype.startswith("text/") or ctype in ("application/javascript", "application/json"):
             ctype += "; charset=utf-8"
-        self.send(200, target.read_bytes(), ctype)
+        self.send(200, target.read_bytes(), ctype, csp=True)
 
 
 def main():
@@ -121,10 +195,12 @@ def main():
     p.add_argument("--bind", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8090)
     p.add_argument("--web", type=Path, help="sert aussi ce dossier sous /next/ (développement)")
+    p.add_argument("--static", type=Path, help="sert aussi ce dossier sous /static/ (développement, cartes)")
     a = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     mimetypes.add_type("application/javascript", ".js")
     Handler.web_root = a.web.resolve() if a.web else None
+    Handler.static_root = a.static.resolve() if a.static else None
     srv = ThreadingHTTPServer((a.bind, a.port), Handler)
     srv.daemon_threads = True
     log.info("écoute sur %s:%d", a.bind, a.port)

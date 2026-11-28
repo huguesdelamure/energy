@@ -26,8 +26,58 @@
   --color-series-3: oklch(55% 0.08 264);
   --color-skeleton: oklch(23% 0.014 262);
 
+  /* Filières (empilement bas -> haut). Palette validée en sombre (dataviz validate_palette, voisins
+     adjacents : CVD ΔE >= 9, vision normale >= 16,7). Solaire moutarde, distinct de l'ambre « arrêt ». */
+  --fuel-nucleaire: oklch(56% 0.17 266);
+  --fuel-charbon: oklch(53% 0.11 55);
+  --fuel-hydraulique: oklch(68% 0.12 222);
+  --fuel-bio: oklch(60% 0.13 145);
+  --fuel-autres: oklch(55% 0.13 320);
+  --fuel-gaz: oklch(64% 0.17 22);
+  --fuel-eolien: oklch(68% 0.11 180);
+  --fuel-solaire: oklch(70% 0.14 98);
+  --fuel-stockage: oklch(68% 0.12 222 / 0.45);
+  --fuel-load: var(--color-ink);
+
+  /* Catégoriel générique (zones, pays) : mêmes teintes validées, ordre fixe ; la couleur suit l'emplacement. */
+  --cat-1: oklch(56% 0.17 266); --cat-2: oklch(64% 0.17 22); --cat-3: oklch(68% 0.11 180);
+  --cat-4: oklch(70% 0.14 98); --cat-5: oklch(55% 0.13 320); --cat-6: oklch(68% 0.12 222);
+  /* Paliers du parc nucléaire (mur des tranches) : teintes séparées, aucune près de l'ambre des arrêts (82). */
+  --palier-epr: oklch(72% 0.15 340); --palier-n4: oklch(66% 0.18 268); --palier-p4p: oklch(74% 0.12 225);
+  --palier-p4: oklch(74% 0.12 180); --palier-cp2: oklch(72% 0.16 140); --palier-cp1: oklch(68% 0.17 25);
+  --palier-cp0: oklch(66% 0.14 300);
+  /* Ordinal (années) : une teinte, du clair (ancien) au soutenu (récent). */
+  --ord-lo: oklch(40% 0.04 264); --ord-hi: oklch(78% 0.13 264);
+  /* Cartes de chaleur : séquentiel une teinte (sombre = faible) ; divergent autour d'un gris neutre. */
+  --heat-lo: oklch(21% 0.03 264); --heat-hi: oklch(84% 0.12 250);
+  --heat-neg: oklch(70% 0.15 45); --heat-mid: oklch(24% 0.01 262);  /* pôle chaud = valeurs négatives */
+
   --font-display: "Chivo Mono", ui-monospace, monospace; --font-body: var(--font-display);
   --radius-card: 0; --rule-hair: 1px; --rule-bar: 2px;
   --tracking-display: -0.01em; --display-weight: 800;
 }
 @media (max-width: 60rem) { :root { --gutter: 16px; } }
+
+/* Couleurs propres à une page (déclarées ici pour que toutes les couleurs passent par les tokens). */
+:root {
+  /* Page cartes */
+  /* Rampes séquentielles des rasters de facteur de charge (une teinte chacune, sombre = faible). */
+  --cf-wind-lo: oklch(22% 0.04 245); --cf-wind-hi: oklch(88% 0.13 205);
+  --cf-solar-lo: oklch(22% 0.04 55); --cf-solar-hi: oklch(90% 0.15 95);
+  /* Page eolien-solaire */
+  /* ODRÉ et IRENA : bleu et orange (validés en sombre, CVD ΔE 22,5), IRENA en pointillé. */
+  --es-odre: oklch(62% 0.13 250); --es-irena: oklch(66% 0.15 50);
+  --es-violin: oklch(62% 0.13 250 / 0.22); --es-point: oklch(78% 0.08 250);
+  /* Page monde */
+  /* Régions : 5 teintes validées sur tous les couples (sombre : CVD ΔE 9,5, vision normale 16,2) ;
+     Océanie et Moyen-Orient en neutre, plein et hachuré. */
+  --region-africa: oklch(67.7% 0.132 81); --region-asia: oklch(52% 0.129 45); --region-latam: oklch(64.6% 0.109 163);
+  --region-europe: oklch(51.7% 0.134 260); --region-na: oklch(69.9% 0.123 317);
+  --region-neutral: oklch(62% 0.01 262); --region-alt: oklch(49% 0.11 250); --region-one: oklch(67% 0.11 250);
+  /* Page hydraulique */
+  /* Types de centrales (fil de l'eau : --fuel-hydraulique) : lac vert, STEP rose, éclusée violet ; aucune teinte près
+     de l'ambre des arrêts (82). Le pompage des STEP reprend --hydro-step. */
+  --hydro-lac: oklch(72% 0.13 150); --hydro-step: oklch(70% 0.15 340); --hydro-eclusee: oklch(70% 0.12 290);
+  /* Cascade : hausse et baisse, bleu et orange (CVD ΔE 22,5). */
+  --wf-up: oklch(62% 0.13 250); --wf-down: oklch(66% 0.15 50);
+}

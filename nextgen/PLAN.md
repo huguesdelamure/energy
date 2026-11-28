@@ -12,7 +12,7 @@ sombre, dense, panneaux, codes de tranches).
 | Agrégats | tables `agg.*` remplies par un script et un timer | TimescaleDB édition Apache : pas d'agrégats continus |
 | API | Python stdlib (`http.server`) + `psycopg` déjà installé, rôle PG `energy_api` | aucune dépendance nouvelle |
 | Front | HTML + modules JS natifs, sans étape de build ; graphiques SVG et Canvas maison (`web/lib/`) | rien à compiler ni Node sur Lauren, code lisible |
-| Cartes raster | deck.gl déjà vendoré (`vendor/`), au dernier lot seulement | 475 000 éoliennes et rasters ERA5 |
+| Cartes raster | canvas maison (`web/lib/map*.js`), rasters ERA5 lus par `<video>`, lecteur Arrow maison | deck.gl n’existe ici que dans le bundle React du plugin Grafana |
 
 Écart avec la proposition initiale : ni Svelte, ni uPlot, ni D3, ni MapLibre. L'API réduit les données
 côté serveur (2 000 points au plus par série), donc le SVG suffit, et le site se modifie sans chaîne de build.
@@ -32,22 +32,61 @@ Une seule définition de « dernière version REMIT » (`raw.rte_segments` : der
 `identifier`, DISMISSED exclu), partagée par la matrice, les compteurs et la table des retours. Le type
 (programmé ou fortuit) est porté par chaque segment.
 
-## Pages et couverture
+## Pages et couverture (état au 27/11/2026)
 
-| Page `/next/...` | Dashboards d'origine | Endpoints | Sources SQL | Agrégat |
-|---|---|---|---|---|
-| `nucleaire` | Overview, Availability timeline, Aggregated availability, Yearly aggregated availability | `nuclear/status`, `nuclear/matrix`, `nuclear/availability`, `nuclear/production`, `nuclear/returns`, `nuclear/vintages` | `raw.rte_segments`, `rte.availability_sum_raw_*`, `rte.generation_aggregated_of_production_type` | `agg.rte_unit_daily` |
-| `nucleaire/<tranche>` | Unit availability | `nuclear/unit`, `nuclear/unit/outages` | `rte.availability_per_unit_raw`, `rte.generation_per_unit`, `rte.unavailabilities_per_unit` | `agg.rte_unit_daily` |
-| `unites` | Units generation variations, Production per unit (ENTSO-E), Units charge factor duration curve | `units/rte`, `units/rte/delta`, `units/entsoe`, `units/duration` | `rte.generation_per_units_*`, `entsoe.generation_per_units`, `entsoe.cum_histo_per_unit` | `agg.rte_unit_daily` |
-| `europe` | Production per countries and types, Heatmap, Cumulative yearly production, Coverage of demand, Correlatograms | `europe/generation`, `europe/heatmap`, `europe/cumulative`, `europe/coverage`, `europe/correlation` | `entsoe.generation_*`, `entsoe.cum_histo_per_countries_prod_types`, `entsoe.correlatogram`, `entsoe.capacities_*` | `agg.entsoe_gen_daily` |
-| `prix` | Euro Day Ahead Prices, Cumulative negative hours, Capture price and rate | `prices/day-ahead`, `prices/distribution`, `prices/negative`, `prices/capture` | `entsoe.day_ahead_prices`, `entsoe.cumulative_negative_day_ahead_prices`, `entsoe.capture_price` | `agg.price_daily` |
-| `echanges` | Interconnect physical flow and commercial exchange | `flows/graph`, `flows/net` | `entsoe.flow_graph_edges_eic`, `entsoe.flow_net_interpolated`, `raw.border` | non |
-| `monde` | Production x CO2 mosaic, Change in production, exchange and demand | `world/mosaic`, `world/factors`, `world/waterfall` | `ember.*` | non (annuel et mensuel) |
-| `eolien-solaire` | Onshore wind CF per installation year, Production capacities | `odre/cf-vintage`, `odre/violin`, `odre/coverage`, `map/capacities` | `odre.*`, `map.generation_capacities` | non |
-| `cartes` | Wind and solar CF map, Wind turbines CF map | fichiers statiques existants (`/static/`) + `units/entsoe` | ERA5, OSM | non |
+Les endpoints appellent les fonctions des dashboards Grafana telles quelles quand elles conviennent (droit
+`EXECUTE` de `energy_api` sur `entsoe`, `rte`, `ember`, `odre`, `map`, toutes `SECURITY DEFINER`) : même calcul,
+donc mêmes chiffres. Les fonctions `api.*` et les agrégats `agg.*` ne servent qu'aux longues périodes et aux
+corrections de défauts des fonctions d'origine.
 
-L'accueil (`/next/`) est la page `nucleaire`. Chaque page garde ses réglages dans l'URL : période, pays,
-filières, tranche.
+| Page `/next/...` | Dashboards d'origine (uid) | Endpoints | Agrégats |
+|---|---|---|---|
+| `nucleaire` | Overview (q7Ip), Availability timeline (cM9g), Aggregated availability (uMjg), Yearly (vJYZ) | `nuclear/status` (`as_of`), `recent`, `availability`, `production`, `yearly`, `outages` | `rte_unit_daily`, `nuclear_avail_daily` |
+| `nucleaire/<tranche>` | Unit availability (gr_6) | `nuclear/unit` (`as_of`) | `rte_unit_daily` |
+| `unites` | Units generation variations (14D8), Production per unit (VHZH), Charge factor duration curve (FpgR) | `units/rte/types`, `units/rte`, `units/rte/delta`, `units/entsoe/list`, `units/entsoe`, `units/entsoe/duration` | non |
+| `europe` (`?vue=`) | Production per countries and types (iLGJ), Heatmap (e280), Cumulative yearly (J4Uf), Coverage of demand (THFJ), Correlatograms (a7e9), + mix par filière | `europe/mix`, `compare`, `heatmap`, `cumulative`, `coverage`, `correlation`, `countries`, `zones` | `entsoe_gen_daily` |
+| `prix` | Euro Day Ahead Prices (KIDs : série, carte, histogramme, heatmap), Cumulative negative hours (c9e5), Capture price and rate (a9b7) | `prices/zones`, `day-ahead`, `wide`, `overview`, `negative`, `capture` | `price_daily` |
+| `echanges` | Interconnect physical flow and commercial exchange (7dWs) | `flows/graph`, `flows/net` | `flow_daily` (pas ≥ 1 jour) |
+| `monde` | Production x CO2 mosaic (Q9d2), Change in production, exchange and demand (d6be) | `world/dates`, `mosaic`, `factors`, `areas`, `from`, `durations`, `waterfall` | non |
+| `eolien-solaire` | Onshore wind CF per installation year (KhwOJ) | `odre/cf-vintage`, `violin`, `coverage` | non |
+| `cartes` (`?carte=`) | Production capacities (WC9L), Wind and solar CF map (f487), Wind turbines CF map (b550) | `maps/capacities`, `capacity-names`, `cf-days`, `generation`, `units`, `unit-generation` (`step`) + `/static/` | non |
+
+Home (e72) : la barre de navigation la remplace.
+
+Différences avec Grafana :
+- `rte.generation_per_units_*` ignorent leur filtre de type (paramètre masqué par la colonne) : la page Unités lit
+  `api.rte_units*` (`260_api_units.sql`) ; `entsoe.cum_histo_per_unit` normalise par un maximum aberrant
+  (32 767 MW) : capacité de référence = quantile 99,9 % sur 3 ans. Échanges en solde net : les fonctions SQL
+  partent du seul sens from_id < to_id et perdent les frontières publiées dans l'autre sens seulement (SE vers DK en
+  day-ahead commercial depuis 2025) ; le solde est calculé dans `flows.py` depuis les arêtes orientées, identique
+  sur toutes les autres arêtes (vérifié). Corrections, pas des pertes de fonction.
+- Production ENTSO-E (corrigé le 27/11/2026 dans Grafana et nextgen, `raw.gen_hourly`,
+  `entsoe.generation_per_countries`, `api.country_mix`, `agg.refresh_entsoe_gen_daily`) : jusqu'au 19/12/2024,
+  ENTSO-E ne publie qu'un sens par pas pour les STEP, l'autre reste NULL ; la moyenne ignorait ces pas et
+  surestimait turbinage et pompage (France 2019 : 8,7 TWh au lieu de 5,0). Sens non publié compté 0 (consommation
+  complétée pour le stockage seulement). Grafana et nextgen restent identiques.
+- Limites de période : Unités RTE 92 jours (4,5 Mo de séries horaires pour le nucléaire), Cartes 400 jours,
+  20 ans ailleurs ; au-delà, message explicite. Corrélations sur 5 ans : environ 20 s à froid (même fonction que
+  Grafana), puis cache.
+- Sélecteur de temps : « Période libre » du … au … (`?du=&au=`) en tête de Nucléaire (matrice, prévisions
+  successives, messages REMIT), Europe, Prix, Échanges, Unités, Cartes (courbes de production, un an au plus,
+  moyennées à l'heure au-delà de 31 jours et au jour au-delà de 92) et des fiches tranche, prioritaire sur les
+  périodes des panneaux, comme le sélecteur global de Grafana.
+- Nombre de séries : chaque série garde un style unique (6 couleurs validées x 6 motifs de trait) au lieu de
+  couleurs recyclées : comparaison jusqu'à 36 pays x filières (6 filières pour 6 pays … 1 pour 36), prix capturé
+  6 zones x tous profils, cartes 12 pays x 3 filières ou 12 unités.
+- Présentation : heatmap Europe en MW moyens au lieu de kWh ; histogrammes tracés à l'endroit (Grafana les tourne
+  de 90°) ; cartes en canvas maison (pas de deck.gl) sur contours Natural Earth, sans fond tuilé : un fond tuilé
+  ferait appeler un serveur de tuiles tiers par chaque visiteur (décision de Hugues).
+- Identique par construction : courbes RTE saisies à la main (`rte-*`), fonction vide en base, vides dans les deux ;
+  couches MVT des éoliennes, désactivées dans le dashboard Grafana.
+- Facteurs d'émission Ember : la fonction ne renvoie aucun facteur chiffré (comme Grafana), affiché tel quel.
+
+Tests : `py_compile` et `node --check` sur tout ; `sloplint` sur `app.css` (0 échec) ; appel de chaque route avec ses paramètres par défaut puis
+absurdes (200 ou 400, jamais 500) ; captures de bout en bout dans Firefox Developer Edition (WebDriver BiDi)
+sur l'API locale, à 1 280 et 390 px, sans erreur console ni débordement horizontal ; sonde qui clique chaque choix
+de chaque page et survole chaque graphique (aucune erreur) ; Cartes testée avec un échantillon de `/static/`
+servi par `server.py --static`. Les unités systemd et l'extrait Apache sont écrits, pas encore exécutés.
 
 ## Lots
 
@@ -64,12 +103,17 @@ Chaque lot est vérifié en local contre la base de Lauren par tunnel SSH, avant
 
 - rôle `energy_api`, schémas `agg` et `api` (SQL idempotent `nextgen/sql/`) ;
 - remplissage initial des agrégats en arrière-plan, puis timer de rafraîchissement ;
+  le timer appelle, en postgres : `agg.refresh_rte_unit_daily(J-3)`, `agg.refresh_nuclear_avail_daily(J-400)`,
+  `agg.refresh_entsoe_gen_daily(J-7)` (ENTSO-E republie les jours récents), `agg.refresh_price_daily(J-3)`
+  (le day-ahead publie J+1), `agg.refresh_flow_daily(J-7)` ; remplissages initiaux faits sur Lauren le 27/11/2026 ;
+  unités prêtes dans `nextgen/deploy/` (`energy-agg-refresh.service/.timer`, `energy-nextgen.service`,
+  `apache-next.conf`) ; fichier `/etc/energy/nextgen.env` (PGHOST, PGDATABASE, PGUSER=energy_api, PGPASSFILE) ;
 - service `energy-nextgen.service` (utilisateur `energy`, écoute `127.0.0.1:8090`) ;
 - Apache : `/next/` servi depuis `/opt/energy/nextgen/web`, `/next/api/` mandaté vers 8090, déclarés avant le
   mandataire Grafana, comme `/static/`.
 
 Retour arrière : `a2disconf`/retrait des deux directives Apache, `systemctl disable --now energy-nextgen`,
-`DROP SCHEMA api, agg CASCADE`, `DROP ROLE energy_api`. Grafana n'est touché à aucune étape.
+`DROP SCHEMA api, agg CASCADE`, `REVOKE ... ON SCHEMA entsoe, rte, ember, odre, map FROM energy_api`, `DROP ROLE energy_api`. Grafana n'est touché à aucune étape.
 
 ## Corrections relevées sur la maquette
 

@@ -1,8 +1,8 @@
 """Endpoints du parc nucléaire (données RTE : production par unité, messages REMIT)."""
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from db import BadRequest, param_range, param_time, query
+from db import BadRequest, param_range, query
 
 PARIS = ZoneInfo("Europe/Paris")
 SITES = {
@@ -105,16 +105,49 @@ def is_forced(seg: dict | None) -> bool:
     return bool(seg) and seg["type"] != "PLANNED"
 
 
+def _as_of(params: dict) -> datetime | None:
+    """Date d'état REMIT (as_of=2026-10-01) : messages publiés jusqu'à la fin de ce jour UTC, comme les « update »
+    des dashboards Grafana (rang du jour de publication UTC). Absente : état actuel."""
+    v = params.get("as_of")
+    if not v:
+        return None
+    try:
+        d = datetime.fromisoformat(v)
+    except ValueError:
+        raise BadRequest("as_of : date ISO attendue") from None
+    if not datetime(2015, 1, 1).date() <= d.date() <= datetime(2100, 1, 1).date():
+        raise BadRequest("as_of : date entre 2015 et 2100")
+    if len(v) <= 10:
+        return datetime(d.year, d.month, d.day, tzinfo=UTC) + timedelta(days=1)
+    return d if d.tzinfo else d.replace(tzinfo=UTC)
+
+
+WINDOWS = {"court": (60, 120), "long": (365, 183)}  # jours avant, après : J-60..J+120, ou -1 an..+6 mois (Grafana)
+
+
 def status(params: dict):
-    """Vue d'ensemble : état de chaque tranche, matrice J-60..J+120, disponibilité agrégée, production 12 mois."""
+    """Vue d'ensemble : état de chaque tranche, matrice (J-60..J+120 ou -1 an..+6 mois), disponibilité agrégée,
+    production 12 mois. as_of : état des messages REMIT connu à cette date (la matrice et les compteurs)."""
     now = datetime.now(UTC)
     midnight = datetime.now(PARIS).replace(hour=0, minute=0, second=0, microsecond=0)
-    w0, w1 = midnight - timedelta(days=60), midnight + timedelta(days=120)
+    before, after = WINDOWS.get(params.get("fenetre") or "court") or WINDOWS["court"]
+    w0, w1 = midnight - timedelta(days=before), midnight + timedelta(days=after)
+    if params.get("du") or params.get("au"):
+        # Période libre (sélecteur de temps de Grafana) : du … au …, jours de Paris, « au » inclus.
+        try:
+            d0, d1 = date.fromisoformat(params["du"]), date.fromisoformat(params["au"])
+        except (KeyError, ValueError):
+            raise BadRequest("du, au : dates AAAA-MM-JJ attendues") from None
+        if not date(2015, 1, 1) <= d0 <= d1 <= date(2100, 1, 1) or (d1 - d0).days > 20 * 366:
+            raise BadRequest("du, au : du <= au, entre 2015 et 2100, 20 ans au plus")
+        w0 = datetime.combine(d0, datetime.min.time(), PARIS)
+        w1 = datetime.combine(d1 + timedelta(days=1), datetime.min.time(), PARIS)
+    as_of = _as_of(params)
 
     all_units = units()
     active = [u for u in all_units if not u["in_service_until"] or u["in_service_until"] > w0]
     segs: dict[str, list] = {}
-    for s in query("SELECT * FROM api.nuclear_segments(%s, %s)", (w0, w1)):
+    for s in query("SELECT * FROM api.nuclear_segments(%s, %s, %s)", (w0, w1, as_of or now)):
         segs.setdefault(s["eic"], []).append(s)
     last = query("SELECT api.nuclear_last_hour() AS t")[0]["t"]
     gen = {r["eic"]: r["mw"] for r in query("SELECT * FROM api.nuclear_generation_at(%s)", (last,))} if last else {}
@@ -162,16 +195,16 @@ def status(params: dict):
         "back_7d_mw": in7,
         "running": sum(1 for u in out if (u["mw_last"] or 0) > 20) if last else None,
         "available_30d": sum(tl.at(d30)[0] for tl in timelines),
-        "kp_30d": (sum(r["mw"] for r in production[-30:]) / len(production[-30:]) / cap) if production else None,
+        "kp_30d": (sum(r["mw"] for r in production[-30:]) / len(production[-30:]) / cap) if production and cap else None,
     }
     data = {"summary": summary, "units": out, "availability": agg,
             "production": [[r["time"], r["mw"]] for r in production]}
-    return data, {"now": now, "window": [w0, w1], "source": "RTE Data, REMIT"}
+    return data, {"now": now, "window": [w0, w1], "as_of": as_of, "source": "RTE Data, REMIT"}
 
 
 def production(params: dict):
     """Production totale du parc ; pas horaire jusqu'à 92 jours, journalier au-delà."""
-    t_from, t_to = param_range(params, 365, max_days=366 * 12)
+    t_from, t_to = param_range(params, 365, max_days=366 * 20)
     step = "hour" if t_to - t_from <= timedelta(days=92) else "day"
     rows = query("SELECT * FROM api.nuclear_generation(%s, %s, %s)", (t_from, t_to, step))
     return [[r["time"], r["mw"]] for r in rows], {"step": step, "from": t_from, "to": t_to}
@@ -185,7 +218,7 @@ def availability(params: dict):
         raise BadRequest("as_of : 6 dates au plus")
     series = []
     for d in dates:
-        as_of = param_time({"as_of": d}, "as_of", datetime.now(UTC))
+        as_of = _as_of({"as_of": d})  # même règle que la matrice : une date seule = état à la fin de ce jour UTC
         rows = query("SELECT * FROM api.nuclear_availability(%s, %s, %s)", (t_from, t_to, as_of))
         series.append({"as_of": as_of, "points": [[r["time"], r["mw"]] for r in rows]})
     return series, {"from": t_from, "to": t_to}
@@ -194,10 +227,11 @@ def availability(params: dict):
 def unit(params: dict):
     """Une tranche : production, disponibilité annoncée et messages REMIT sur la période."""
     u = find_unit(params)
-    t_from, t_to = param_range(params, 365, max_days=366 * 12)
+    t_from, t_to = param_range(params, 365, max_days=366 * 20)  # depuis 2015 jusqu’à J+120 (disponibilité annoncée)
     step = "hour" if t_to - t_from <= timedelta(days=92) else "day"
     gen = query("SELECT * FROM api.unit_generation(%s, %s, %s, %s)", (u["eic"], t_from, t_to, step))
-    av = query("SELECT * FROM api.unit_availability(%s, %s, %s)", (u["eic"], t_from, t_to))
+    as_of = _as_of(params) or datetime.now(UTC)
+    av = query("SELECT * FROM api.unit_availability(%s, %s, %s, %s)", (u["eic"], t_from, t_to, as_of))
     outages = query("SELECT * FROM api.unit_outages(%s, %s, %s)", (u["eic"], t_from, t_to))
     data = {
         "unit": {k: u[k] for k in ("code", "name", "site", "palier", "eic", "capacity", "in_service_from", "in_service_until")},
@@ -205,7 +239,25 @@ def unit(params: dict):
         "availability": [[r["time"], r["mw"]] for r in av],
         "outages": outages,
     }
-    return data, {"step": step, "from": t_from, "to": t_to}
+    return data, {"step": step, "from": t_from, "to": t_to, "as_of": as_of}
+
+
+def outages(params: dict):
+    """Messages REMIT du parc recouvrant la période, toutes versions (rte.unavailabilities_per_production_type,
+    table « Unavailabilities » du dashboard Availability timeline) ; 3 ans au plus."""
+    t_from, t_to = param_range(params, 60, 20 * 366)
+    rows = query("SELECT * FROM rte.unavailabilities_per_production_type('nuclear', %s, %s)", (t_from, t_to))
+    codes = {u["name"]: u["code"] for u in units()}
+    out = [{
+        "unit": r["unit name"], "code": codes.get(r["unit name"]), "identifier": r["identifier"], "version": r["version"],
+        "type": r["type"], "status": r["status"], "creation": r["creation"], "update": r["update"],
+        "start": r["start"], "end": r["end"], "available": r["cap"], "capacity": r["installed_capacity"],
+        "reason": r["reason"],
+        # Remarques : la partie avant le séparateur « -------- » (la suite répète le texte en anglais), 400 car.
+        "remarks": (r["remarks"] or "").split("--------")[0].strip()[:400] or None,
+    } for r in rows]
+    out.sort(key=lambda m: m["update"], reverse=True)
+    return out, {"from": t_from, "to": t_to}
 
 
 def yearly(params: dict):
@@ -234,3 +286,14 @@ def recent(params: dict):
     for r in query("SELECT * FROM api.nuclear_generation_recent(%s, %s)", (t0, last + timedelta(hours=1))):
         out.setdefault(r["eic"], []).append([r["time"], r["mw"]])
     return {"from": t0, "last": last, "units": out}, {"hours": hours}
+
+
+ROUTES = {
+    "nuclear/status": status,
+    "nuclear/production": production,
+    "nuclear/availability": availability,
+    "nuclear/unit": unit,
+    "nuclear/yearly": yearly,
+    "nuclear/recent": recent,
+    "nuclear/outages": outages,
+}

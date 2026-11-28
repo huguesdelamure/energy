@@ -5,6 +5,17 @@ import * as f from "./fmt.js";
 
 const HOUR = 3600000;
 const PALIERS = ["EPR", "N4", "P'4", "P4", "CP2", "CP1", "CP0"];
+// Couleur de chaque palier : tokens --palier-* (tokens.css) ; distinctes de l'ambre des arrêts.
+const PCLASS = { EPR: "epr", N4: "n4", "P'4": "p4p", P4: "p4", CP2: "cp2", CP1: "cp1", CP0: "cp0" };
+const pvar = (p) => (PCLASS[p] ? `var(--palier-${PCLASS[p]})` : "var(--color-series)");
+// Graduations verticales en MW : multiples ronds de 100 (pas choisi pour 4 traits au plus sous la PN), plus la PN.
+// Un multiple trop proche de la PN est omis pour que les libellés ne se chevauchent pas.
+function ticks(pn) {
+  const step = [100, 200, 300, 400, 500, 1000].find((s) => pn / s <= 4) ?? 1000;
+  const out = [];
+  for (let v = 0; v < pn * 0.88; v += step) out.push(v);
+  return [...out, pn];
+}
 const TOP = 1.08; // marge haute : l'échelle va de 0 à 108 % de la PN
 
 // Disponibilité déclarée d'une tranche à l'instant x, depuis ses paliers d'indisponibilité.
@@ -28,9 +39,9 @@ function path(values, n, pn) {
 
 /**
  * units : tranches de nuclear/status (steps en millisecondes) ; recent : réponse de nuclear/recent.
- * order : "palier" | "site" | "production".
+ * order : "nom" | "production". Le palier est indiqué par la couleur et l'étiquette de chaque tranche.
  */
-export function wall(container, readout, { units, recent, order = "palier", backs = {} }) {
+export function wall(container, readout, { units, recent, order = "nom", backs = {} }) {
   const t0 = t(recent.from), t1 = t(recent.last);
   const n = Math.round((t1 - t0) / HOUR) + 1;
   const times = Array.from({ length: n }, (_, i) => t0 + i * HOUR);
@@ -49,35 +60,35 @@ export function wall(container, readout, { units, recent, order = "palier", back
     return { u, vals, av, last };
   });
 
+  const byName = (a, b) => a.u.name.localeCompare(b.u.name, "fr", { numeric: true });
   const sorters = {
-    palier: (a, b) => PALIERS.indexOf(a.u.palier) - PALIERS.indexOf(b.u.palier) || a.u.name.localeCompare(b.u.name, "fr", { numeric: true }),
-    site: (a, b) => a.u.name.localeCompare(b.u.name, "fr", { numeric: true }),
-    production: (a, b) => (b.last ?? -1e9) / b.u.capacity - (a.last ?? -1e9) / a.u.capacity,
+    nom: byName,
+    production: (a, b) => (b.last ?? -1e9) / b.u.capacity - (a.last ?? -1e9) / a.u.capacity || byName(a, b),
   };
-  cells.sort(sorters[order] ?? sorters.palier);
+  cells.sort(sorters[order] ?? sorters.nom);
 
-  const groups = order === "palier" ? PALIERS.filter((p) => cells.some((c) => c.u.palier === p)) : [null];
+  // Légende des paliers : couleur, nombre de tranches, PN, production à l'heure affichée.
+  const paliers = PALIERS.filter((p) => cells.some((c) => c.u.palier === p));
+  let leg = "";
+  for (const g of paliers) {
+    const members = cells.filter((c) => c.u.palier === g);
+    const pn = members.reduce((s, c) => s + c.u.capacity, 0);
+    leg += `<div class="lp" data-g="${f.esc(g)}" style="--pc:${pvar(g)}"><i aria-hidden="true"></i><b>${f.esc(g)}</b><span>${members.length} tranche${members.length > 1 ? "s" : ""}, PN ${f.int(pn)} MW</span><span class="gv"></span></div>`;
+  }
   let html = "";
-  for (const g of groups) {
-    const members = cells.filter((c) => g == null || c.u.palier === g);
-    if (g) {
-      const pn = members.reduce((s, c) => s + c.u.capacity, 0);
-      html += `<div class="grp" data-g="${f.esc(g)}"><b>${f.esc(g)}</b><span>${members.length} tranche${members.length > 1 ? "s" : ""}</span><span>PN ${f.int(pn)} MW</span><span class="gv"></span><span class="gp"></span></div>`;
-    }
-    for (const c of members) {
+  {
+    for (const c of cells) {
       const u = c.u;
       const back = backs[u.code];
       const flag = u.state === "off" ? `arrêt${back ? `, retour ${f.day(back)}` : ""}` : u.state === "reduced" ? `réduite à ${f.int(u.available)}${back ? `, ${f.day(back)}` : ""}` : "";
       c.key = u.code;
-      html += `<a class="cell${(c.last ?? 0) <= 20 ? " off" : ""}" href="/next/nucleaire/${u.code}" data-k="${u.code}" title="${f.esc(f.unitName(u.name))}">
-  <div class="ch"><b>${u.code}</b>${order === "palier" ? "" : `<span class="tag">${f.esc(u.palier ?? "")}</span>`}<span class="pn">PN ${f.int(u.capacity)}</span></div>
-  <div class="cv"><span class="mw">${c.last == null ? "–" : f.int(c.last)}</span><span class="un">MW</span><span class="pct">${c.last == null ? "" : `${Math.round((100 * c.last) / u.capacity)} %`}</span></div>
+      html += `<a class="cell${(c.last ?? 0) <= 20 ? " off" : ""}" href="/next/nucleaire/${f.esc(u.code)}" data-k="${f.esc(u.code)}" title="${f.esc(f.unitName(u.name))}, palier ${f.esc(u.palier ?? "?")}" style="--pc:${pvar(u.palier)}">
+  <div class="ch"><b>${f.esc(u.code)}</b><span class="tag">${f.esc(u.palier ?? "")}</span><span class="pn">PN ${f.int(u.capacity)}</span></div>
+  <div class="cv"><span class="mw">${c.last == null ? "–" : f.int(c.last)}</span><span class="un">MW</span><span class="pct">${c.last == null ? "" : `${f.int((100 * c.last) / u.capacity)} %`}</span></div>
   <div class="flag">${flag || "&nbsp;"}</div>
-  <div class="cg"><span class="yt">${f.int(u.capacity)}</span><span class="yb">0</span>
+  <div class="cg">${ticks(u.capacity).map((v) => `<span class="yl${v === u.capacity ? " pnl" : ""}" style="top:${y(v, u.capacity)}%">${f.int(v)}</span>`).join("")}
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      <line class="g" x1="0" x2="100" y1="${y(u.capacity, u.capacity)}" y2="${y(u.capacity, u.capacity)}"/>
-      <line class="g h" x1="0" x2="100" y1="${y(u.capacity / 2, u.capacity)}" y2="${y(u.capacity / 2, u.capacity)}"/>
-      <line class="g" x1="0" x2="100" y1="100" y2="100"/>
+      ${ticks(u.capacity).map((v) => `<line class="g${v === 0 || v === u.capacity ? "" : " h"}" x1="0" x2="100" y1="${y(v, u.capacity)}" y2="${y(v, u.capacity)}"/>`).join("")}
       <path class="pf" d="${path(c.vals, n, u.capacity)}${c.vals.some((v) => v != null) ? "V100H0Z" : ""}"/>
       <path class="pr" d="${path(c.vals, n, u.capacity)}"/>
       <path class="av" d="${path(c.av, n, u.capacity)}"/>
@@ -87,7 +98,7 @@ export function wall(container, readout, { units, recent, order = "palier", back
 </a>`;
     }
   }
-  container.innerHTML = `<div class="wall">${html}</div>`;
+  container.innerHTML = `<div class="wall-leg">${leg}</div><div class="wall">${html}</div>`;
 
   // Les aires de remplissage ne doivent pas se refermer sur une série vide ou trouée : on garde la ligne seule
   // quand il manque des heures.
@@ -99,7 +110,7 @@ export function wall(container, readout, { units, recent, order = "palier", back
     c.cur = el.querySelector(".cur");
     if (c.vals.some((v) => v == null)) el.querySelector(".pf").remove();
   });
-  const grpEls = [...container.querySelectorAll(".grp")];
+  const grpEls = [...container.querySelectorAll(".lp")];
 
   const show = (i) => {
     const idx = i ?? n - 1;
@@ -121,8 +132,7 @@ export function wall(container, readout, { units, recent, order = "palier", back
     }
     for (const el of grpEls) {
       const s = sums[el.dataset.g];
-      el.querySelector(".gv").innerHTML = s ? `produit <b>${f.int(s.mw)}</b> MW` : "";
-      el.querySelector(".gp").textContent = s ? `${Math.round((100 * s.mw) / s.pn)} %` : "";
+      el.querySelector(".gv").innerHTML = s ? `<b>${f.int(s.mw)}</b> MW, ${Math.round((100 * s.mw) / s.pn)} %` : "";
     }
     const pn = cells.reduce((s, c) => s + c.u.capacity, 0);
     readout.innerHTML = `${i == null ? "Dernière heure publiée" : "Curseur"} <b>${f.dateTime(times[idx])}</b> parc <b>${f.int(fleet)} MW</b>, ${f.pct(fleet / pn)} % de la PN${i == null ? " ; survoler une courbe pour remonter le temps" : ""}`;

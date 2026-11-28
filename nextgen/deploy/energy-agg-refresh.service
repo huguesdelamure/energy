@@ -1,0 +1,35 @@
+[Unit]
+Description=Rafraîchissement des agrégats agg.* de nextgen (derniers jours, disponibilité annoncée)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=energy
+Group=energy
+# Jours récents : les sources republient (RTE, ENTSO-E) ; disponibilité : une version REMIT tardive peut réécrire
+# le passé, d'où 400 jours ; prix : le day-ahead publie J+1.
+# Chaque agrégat est rafraîchi même si un précédent échoue ; l'unité passe en échec si l'un d'eux a échoué.
+ExecStart=/bin/sh -c 'rc=0; for q in \
+  "agg.refresh_rte_unit_daily(current_date - 3)" \
+  "agg.refresh_nuclear_avail_daily(current_date - 400)" \
+  "agg.refresh_entsoe_gen_daily(current_date - 7)" \
+  "agg.refresh_price_daily(current_date - 3)" \
+  "agg.refresh_flow_daily(current_date - 7)"; do \
+  /usr/bin/psql -X -q -v ON_ERROR_STOP=1 -d energy -c "SELECT $$q" || rc=1; done; exit $$rc'
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=30min
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+SystemCallArchitectures=native

@@ -1,24 +1,29 @@
 // Routage côté client sous /next/ : chaque page est un module chargé à la demande.
-import { empty, h } from "./lib/ui.js";
+import { empty, freeRangeControl, h } from "./lib/ui.js";
 
 const ROUTES = [
   [/^\/next\/?$/, "nucleaire"],
   [/^\/next\/nucleaire\/?$/, "nucleaire"],
   [/^\/next\/nucleaire\/([A-Z]{3}\d)\/?$/i, "tranche"],
+  [/^\/next\/hydraulique\/?$/, "hydraulique"],
   [/^\/next\/unites\/?$/, "unites"],
   [/^\/next\/europe\/?$/, "europe"],
   [/^\/next\/prix\/?$/, "prix"],
   [/^\/next\/echanges\/?$/, "echanges"],
   [/^\/next\/eolien-solaire\/?$/, "eolien-solaire"],
   [/^\/next\/monde\/?$/, "monde"],
+  [/^\/next\/cartes\/?$/, "cartes"],
 ];
-const READY = new Set(["nucleaire", "tranche"]);
+const READY = new Set(["nucleaire", "tranche", "hydraulique", "unites", "europe", "prix", "echanges", "monde", "eolien-solaire", "cartes"]);
 
 const app = document.getElementById("app");
 let controller = null;
+let cleanup = null; // fonction renvoyée par le render de la page affichée (observateurs, minuteries)
 
 async function route() {
   controller?.abort();
+  cleanup?.();
+  cleanup = null;
   controller = new AbortController();
   const path = location.pathname;
   let page = null, args = [];
@@ -42,8 +47,21 @@ async function route() {
     empty(app.querySelector(".body"), "Page en cours de construction.", 'En attendant, la version Grafana reste sur <a href="/">energy.mgmt0.net</a>.');
     return;
   }
-  const mod = await import(`./pages/${page}.js`);
-  await mod.render(app, { args, signal: controller.signal });
+  // Une navigation plus récente pendant le chargement du module annule celle-ci (sinon deux pages s'empilent).
+  const signal = controller.signal;
+  try {
+    const mod = await import(`./pages/${page}.js`);
+    if (signal.aborted) return;
+    // Pages qui gèrent la plage libre (export FREE_RANGE) : contrôle commun en tête, comme le sélecteur de Grafana.
+    if (mod.FREE_RANGE) app.append(freeRangeControl(route));
+    const done = await mod.render(app, { args, signal });
+    if (typeof done === "function") cleanup = done;
+  } catch (e) {
+    if (signal.aborted || e.name === "AbortError") return;
+    console.error(e);
+    app.append(h('<div class="panel" style="margin-top:24px"><div class="body"></div></div>'));
+    empty(app.querySelector(".panel:last-child .body"), "Cette page n’a pas pu s’afficher.", "Recharger la page ; si l’erreur persiste, la version Grafana reste sur <a href=\"/\">energy.mgmt0.net</a>.");
+  }
 }
 
 document.addEventListener("click", (e) => {

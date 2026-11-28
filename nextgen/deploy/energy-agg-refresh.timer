@@ -1,0 +1,10 @@
+[Unit]
+Description=Rafraîchissement horaire des agrégats nextgen, après les collectes ENTSO-E (:20) et RTE (:35)
+
+[Timer]
+OnCalendar=*:50
+RandomizedDelaySec=60
+Persistent=true
+
+[Install]
+WantedBy=timers.target
