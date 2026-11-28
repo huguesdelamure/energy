@@ -1,5 +1,5 @@
 [Unit]
-Description=Collecte ENTSO-E horaire, prix day-ahead et échanges (A44, A11, A09, A09DA)
+Description=Collecte ENTSO-E horaire, échanges (A11, A09, A09DA)
 
 [Timer]
 OnCalendar=*:24

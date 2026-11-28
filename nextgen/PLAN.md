@@ -88,7 +88,7 @@ sur l'API locale, à 1 280 et 390 px, sans erreur console ni débordement horizo
 de chaque page et survole chaque graphique (aucune erreur) ; Cartes testée avec un échantillon de `/static/`
 servi par `server.py --static`. Les unités systemd et l'extrait Apache sont écrits, pas encore exécutés.
 
-## Parité avec Grafana : liste de contrôle (28/11/2026, à valider par Hugues)
+## Parité avec Grafana : liste de contrôle (validée par Hugues le 28/11/2026)
 
 Chaque dashboard Grafana est repris par une page, en appelant la même fonction SQL quand c'est possible (mêmes
 chiffres par construction) ; les écarts voulus sont listés dans « Différences avec Grafana » ci-dessus.
@@ -131,7 +131,7 @@ En place sur Lauren : API `/opt/energy/nextgen/api` (service `energy-nextgen`, 1
 (root, lecture seule), extrait `/etc/apache2/energy-next.conf` inclus dans `sites-available/energy.conf` avant le
 mandataire Grafana, timer `energy-agg-refresh` actif. Mise à jour : archives de `nextgen/api` et `nextgen/web`
 extraites aux mêmes chemins, puis `systemctl restart energy-nextgen` (le front n'a pas d'étape de build).
-Collecte : `entsoe-update-production`, `entsoe-update-unites` et `entsoe-update-marche` (timers horaires, un
+Collecte : `entsoe-update-production`, `entsoe-update-unites`, `entsoe-update-prix` et `entsoe-update-marche` (timers horaires, un
 service par groupe de jeux pour qu'un jeu lent ne bloque pas les autres ; `entsoe-update.service` reste pour un
 passage complet à la main), `entsoe-reservoir.timer` (A72, quotidien), `eco2mix-regional.timer` (horaire).
 
