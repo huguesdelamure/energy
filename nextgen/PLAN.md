@@ -131,7 +131,9 @@ En place sur Lauren : API `/opt/energy/nextgen/api` (service `energy-nextgen`, 1
 (root, lecture seule), extrait `/etc/apache2/energy-next.conf` inclus dans `sites-available/energy.conf` avant le
 mandataire Grafana, timer `energy-agg-refresh` actif. Mise à jour : archives de `nextgen/api` et `nextgen/web`
 extraites aux mêmes chemins, puis `systemctl restart energy-nextgen` (le front n'a pas d'étape de build).
-Collecte : `entsoe-update.timer` (horaire), `entsoe-reservoir.timer` (A72, quotidien).
+Collecte : `entsoe-update-production`, `entsoe-update-unites` et `entsoe-update-marche` (timers horaires, un
+service par groupe de jeux pour qu'un jeu lent ne bloque pas les autres ; `entsoe-update.service` reste pour un
+passage complet à la main), `entsoe-reservoir.timer` (A72, quotidien), `eco2mix-regional.timer` (horaire).
 
 Procédure suivie :
 
