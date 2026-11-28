@@ -88,6 +88,31 @@ sur l'API locale, à 1 280 et 390 px, sans erreur console ni débordement horizo
 de chaque page et survole chaque graphique (aucune erreur) ; Cartes testée avec un échantillon de `/static/`
 servi par `server.py --static`. Les unités systemd et l'extrait Apache sont écrits, pas encore exécutés.
 
+## Parité avec Grafana : liste de contrôle (28/11/2026, à valider par Hugues)
+
+Chaque dashboard Grafana est repris par une page, en appelant la même fonction SQL quand c'est possible (mêmes
+chiffres par construction) ; les écarts voulus sont listés dans « Différences avec Grafana » ci-dessus.
+
+| Dashboard Grafana | Page nextgen | Contrôle fait |
+|---|---|---|
+| Overview, Availability timeline, Aggregated availability, Yearly | `nucleaire` | production FR ENTSO-E contre RTE : 0,4 % d'écart ; cumul nucléaire FR 360,09 et 371,50 TWh identiques aux deux sources |
+| Unit availability | `nucleaire/<tranche>` | mêmes paliers REMIT ; période « depuis 2015 » |
+| Units generation variations, Production per unit, Charge factor duration curve | `unites` | fonctions `rte.*` d'origine ; défaut du filtre de type corrigé (`api.rte_units*`) |
+| Production per countries and types, Heatmap, Cumulative yearly, Coverage of demand, Correlatograms | `europe` | mêmes fonctions `entsoe.*` ; STEP France 2019 : 5,02 TWh turbinés et 5,45 TWh pompés dans Grafana et nextgen après correction |
+| Euro Day Ahead Prices, Cumulative negative hours, Capture price and rate | `prix` | heures négatives 2023 et 2024 identiques à RTE |
+| Interconnect physical flow and commercial exchange | `echanges` | solde FR par arêtes et par solde : −300 contre −299,5 MW ; solde net identique sur toutes les arêtes, plus SE vers DK conservée |
+| Production x CO2 mosaic, Change in production, exchange and demand | `monde` | fonctions `ember.*` d'origine |
+| Onshore wind CF per installation year | `eolien-solaire` | ODRÉ 2022 : facteur de charge 22 %, 91 % de la production RTE |
+| Production capacities, Wind and solar CF map, Wind turbines CF map | `cartes` | mêmes fonctions `map.*` et fichiers `/static/` |
+| Home | barre de navigation | |
+
+Pages sans équivalent Grafana (ajouts, pas de parité à établir) : `hydraulique`, `thermique`, panneau régional
+éCO2mix. Vérifiées par trois audits de code, la sonde de clics et des recoupements de sources (REMIT, ODRÉ, RTE).
+
+Tests à chaque lot : routes de l'API (paramètres par défaut puis absurdes : 200 ou 400, jamais 500), sonde qui
+clique chaque choix et survole chaque graphique sur toutes les pages en production, captures à 1 280 et 390 px,
+modes jour et nuit, `sloplint` sans échec.
+
 ## Lots
 
 0. Socle et nucléaire : agrégat `agg.rte_unit_daily`, rôle, API, tokens, `web/lib/`, pages `nucleaire` et `nucleaire/<tranche>`.
