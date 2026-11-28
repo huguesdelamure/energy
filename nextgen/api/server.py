@@ -23,6 +23,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 import psycopg
 
 import db
+import eco2mix
 import europe
 import flows
 import hydro
@@ -30,6 +31,7 @@ import maps
 import nuclear
 import prices
 import renewables
+import thermal
 import units
 import world
 
@@ -44,7 +46,7 @@ MAX_QUERY = 2048  # les URL du front font moins de 1 Ko ; au-delà, refus (clés
 
 # Chaque module déclare ses routes ; un nom en double est une erreur de développement.
 ROUTES: dict = {}
-for _m in (nuclear, units, europe, prices, flows, world, renewables, maps, hydro):
+for _m in (nuclear, units, europe, prices, flows, world, renewables, maps, hydro, thermal, eco2mix):
     assert not ROUTES.keys() & _m.ROUTES.keys(), _m.__name__
     ROUTES.update(_m.ROUTES)
 

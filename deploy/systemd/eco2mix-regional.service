@@ -1,0 +1,12 @@
+[Unit]
+Description=Collecte éCO2mix régional temps réel (ODRÉ) : dernières 48 h
+After=postgresql.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=energy
+Group=energy
+ExecStart=/opt/energy/venv/bin/python -I /opt/energy/collector/eco2mix_collect.py update --hours 48
+Nice=10
+TimeoutStartSec=15min

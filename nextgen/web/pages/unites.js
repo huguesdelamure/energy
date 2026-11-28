@@ -203,7 +203,7 @@ function renderEntsoe(app, q, signal) {
       ? shown.map((u) => `<label><input type="checkbox" name="u" value="${f.esc(u.eic)}"${units.includes(u.eic) ? " checked" : ""}${!units.includes(u.eic) && units.length >= 30 ? " disabled" : ""}> ${f.esc(u.label)}</label>`).join("")
       : '<span class="muted">Aucune unité pour ces pays et filières.</span>';
   };
-  const loadCatalog = () => get("units/entsoe/list", { countries: countries.join(","), types: types.join(",") }, signal).then((r) => { catalog = r.data; drawList(); });
+  const loadCatalog = () => get("units/entsoe/list", { countries: countries.join(","), types: types.join(",") }, signal).then((r) => { catalog = r.data; drawList(); paintProd(); }); // couleurs : ordre lu dans le catalogue
   filter.addEventListener("input", drawList);
   pick.body.addEventListener("change", (e) => {
     const i = e.target;
@@ -229,10 +229,13 @@ function renderEntsoe(app, q, signal) {
 
   // Style d'une unité selon son rang dans la sélection : couleur (6), puis motif de trait.
   const styleOf = (i) => ({ color: color(i % COLORS), motif: MOTIFS[Math.floor(i / COLORS)] ?? "", shade: 0.85 - 0.18 * Math.floor(i / COLORS) });
-  let lastProd = null;
+  let lastProd = null, stopProd = null;
   function paintProd() {
+    stopProd?.(); // observateur de redimensionnement du tracé précédent
+    stopProd = null;
     const ser = lastProd;
     if (!ser) return;
+    prod.el.querySelector(".legend")?.remove();
     if (!ser.length) return empty(prod.body, "Aucune production publiée pour ces unités sur la période.");
     // Le nom renvoyé est le nom d'unité ; on retrouve l'ordre de sélection par le catalogue.
     const order = (name) => Math.max(0, units.findIndex((e) => (catalog.find((c) => c.eic === e)?.label || "").startsWith(`${name} (`)));
@@ -243,7 +246,7 @@ function renderEntsoe(app, q, signal) {
     const [x0, x1] = f.extent(pts);
     if (!stacked) {
       prod.note.textContent = "MW, pas publié (15 à 60 min), 92 jours au plus";
-      timeChart(prod.body.firstChild, {
+      stopProd = timeChart(prod.body.firstChild, {
         x0, x1, height: 260, yFmt: f.int,
         series: list.map(({ s, i }) => {
           const st = styleOf(i);
@@ -282,7 +285,7 @@ function renderEntsoe(app, q, signal) {
       return { label: s.name, cls: "layer", color: st.color, fill: `color-mix(in oklch, ${st.color} ${Math.round(st.shade * 100)}%, var(--color-paper))`,
         points: hours.map((x, m) => [x, tops[k][m]]), own: own[k], fmt: (v) => `${f.int(v)} MW` };
     }).reverse();
-    timeChart(prod.body.firstChild, {
+    stopProd = timeChart(prod.body.firstChild, {
       x0: h0, x1: hours[n - 1], height: 300, yFmt: f.int,
       // Total tracé en dernier, au-dessus des couches.
       series: [...layers, { label: "Total", cls: "s1", color: "var(--color-ink)", points: hours.map((x, m) => [x, total[m]]), fmt: (v) => `${f.int(v)} MW` }],

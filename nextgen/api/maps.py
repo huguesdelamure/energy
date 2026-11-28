@@ -127,7 +127,12 @@ def generation(params: dict):
     countries = _list(params, "countries", CODE.match, ["FR"], 12)
     types = _list(params, "types", PTYPES.__contains__, ["wind_onshore", "solar"], 6)
     t_from, t_to = param_range(params, 7, MAX_DAYS)
-    rows = query("SELECT * FROM entsoe.generation_per_countries(%s, %s, %s, %s)", (countries, types, t_from, t_to))
+    # Au-delà de 31 jours, moyennes faites par la base (horaires puis journalières) : les pas publiés sur 400 jours
+    # représentent des millions de lignes, au-delà de la mémoire du service.
+    span = t_to - t_from
+    fn = ("entsoe.generation_per_countries" if span <= timedelta(days=31)
+          else "api.generation_hourly" if span <= timedelta(days=92) else "api.generation_daily")
+    rows = query(f"SELECT * FROM {fn}(%s, %s, %s, %s)", (countries, types, t_from, t_to))  # fn : une des trois constantes
     series, step = _resample(_series(rows), t_from, t_to)
     return {"series": series}, {"from": t_from, "to": t_to, "countries": countries, "types": types, "step": step}
 

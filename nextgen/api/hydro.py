@@ -1,5 +1,5 @@
 """Endpoints de l'onglet Hydraulique : aménagements RTE, installations ODRÉ, STEP, production annuelle, REMIT,
-remplissage des réservoirs (ENTSO-E A72)."""
+remplissage des réservoirs (ENTSO-E A72), production hydraulique régionale (éCO2mix temps réel)."""
 import re
 from collections import Counter
 from datetime import UTC, datetime, time, timedelta
@@ -22,6 +22,16 @@ def site_of(name: str) -> str:
     return s.replace("_", " ").strip()
 
 
+def _hours(params: dict) -> int:
+    try:
+        hours = int(params.get("hours", 24))
+    except ValueError:
+        raise BadRequest("hours : 24, 72 ou 168") from None
+    if hours not in HOURS:
+        raise BadRequest("hours : 24, 72 ou 168")
+    return hours
+
+
 def _remarks(text: str | None) -> str | None:
     # Même découpe que nuclear/outages : partie avant « -------- » (la suite répète en anglais), 400 caractères.
     return (text or "").split("--------")[0].strip()[:400] or None
@@ -30,12 +40,7 @@ def _remarks(text: str | None) -> str | None:
 def plants(params: dict):
     """Aménagements RTE (groupes regroupés par site) : capacité, production horaire sur les dernières heures
     publiées, indisponibilités REMIT en cours. STEP : production négative en pompage (convention RTE)."""
-    try:
-        hours = int(params.get("hours", 24))
-    except ValueError:
-        raise BadRequest("hours : 24, 72 ou 168") from None
-    if hours not in HOURS:
-        raise BadRequest("hours : 24, 72 ou 168")
+    hours = _hours(params)
     now = datetime.now(UTC)
     units = query("SELECT * FROM api.hydro_units()")
     last = query("SELECT api.hydro_last_hour() AS t")[0]["t"]
@@ -47,7 +52,7 @@ def plants(params: dict):
                 gen.setdefault(r["eic"], {})[r["time"]] = r["mw"]
     outages: dict[str, list] = {}
     for o in query("SELECT * FROM api.hydro_outages(%s)", (now,)):
-        if o["start_date"] <= now:
+        if o["start_date"] and o["start_date"] <= now:
             outages.setdefault(o["unit_eic"], []).append({
                 "unit": o["unit_name"], "start": o["start_date"], "end": o["end_date"],
                 "available": o["available"], "reason": o["reason"], "type": o["type"]})
@@ -79,17 +84,22 @@ def plants(params: dict):
             "outages": outs,
         })
     # Usines connues seulement par REMIT (Malgovert…) dont le site n'a aucun groupe RTE : listées sans production.
+    # Plusieurs usines REMIT d'un même site sont fusionnées ; un site qui a des groupes RTE garde les messages de
+    # ses groupes (ceux de l'usine les doubleraient).
+    remit_only: dict[str, dict] = {}
     for r in query("SELECT * FROM api.hydro_remit_plants()"):
         site = site_of(r["name"])
         if site in by_site:
             continue
-        by_site[site] = []
-        out.append({
-            "site": site, "type": r["kind"], "capacity": r["capacity"], "published": False,
-            "units": [{"eic": r["eic"], "name": r["name"], "capacity": r["capacity"]}],
-            "points": [], "last": None,
-            "outages": sorted(outages.get(r["eic"], []), key=lambda o: o["end"]),
-        })
+        p = remit_only.get(site)
+        if p is None:
+            p = remit_only[site] = {"site": site, "type": r["kind"], "capacity": None, "published": False,
+                                    "units": [], "points": [], "last": None, "outages": []}
+            out.append(p)
+        p["units"].append({"eic": r["eic"], "name": r["name"], "capacity": r["capacity"]})
+        if r["capacity"] is not None:
+            p["capacity"] = (p["capacity"] or 0) + r["capacity"]
+        p["outages"] = sorted(p["outages"] + outages.get(r["eic"], []), key=lambda o: o["end"])
     out.sort(key=lambda p: (-(p["capacity"] or 0), p["site"]))
     return out, {"from": t0, "last": last, "hours": hours, "now": now, "source": "RTE Data, REMIT"}
 
@@ -99,7 +109,7 @@ def installations(params: dict):
     out = []
     for r in query("SELECT * FROM api.hydro_installations()"):
         # « G.MAIH-CENTRALE HYDRAULIQUE DE GRAND-MAISON » (lignes déjà regroupées par centrale) -> « GRAND-MAISON »
-        m = re.fullmatch(r"[^-]*-CENTRALE HYDRAULIQUE D[E']\s*(.+?)(?:-\d+)?", r["name"] or "")
+        m = re.fullmatch(r"[^-]*-CENTRALE HYDRAULIQUE (?:DES|DU|DE|D')\s*(.+?)(?:-\d+)?", r["name"] or "")
         out.append({
             "name": r["name"], "label": m.group(1) if m else r["name"], "commune": r["commune"],
             "departement": r["departement"], "lat": r["lat"], "lon": r["lon"], "technology": r["technology"],
@@ -166,7 +176,7 @@ def outages(params: dict):
         "unit": r["unit_name"], "eic": r["unit_eic"], "site": site_of(r["unit_name"]), "asset": r["asset_type"],
         "kind": r["kind"], "identifier": r["identifier"], "version": r["version"], "type": r["type"],
         "publication": r["publication"], "start": r["start_date"], "end": r["end_date"],
-        "ongoing": r["start_date"] <= as_of, "available": r["available"], "capacity": r["capacity"],
+        "ongoing": r["start_date"] is not None and r["start_date"] <= as_of, "available": r["available"], "capacity": r["capacity"],
         "reason": r["reason"], "remarks": _remarks(r["remarks"]),
     } for r in query("SELECT * FROM api.hydro_outages(%s)", (as_of,))]
     return out, {"as_of": as_of, "count": len(out), "source": "RTE Data, REMIT"}
@@ -207,6 +217,39 @@ def reservoirs(params: dict):
             "series": series}, {"unit": "MWh", "collected": collected, "source": "ENTSO-E A72"}
 
 
+def regional(params: dict):
+    """Production hydraulique d'une région (éCO2mix régional temps réel, pas de 15 minutes, MW) sur les dernières
+    heures publiées, et liste des régions collectées. region : code INSEE (84 = Auvergne-Rhône-Alpes, défaut).
+    hydraulique : total régional (pas de détail fil, lac, STEP dans le jeu régional) ; pompage : consommation des
+    STEP, négative."""
+    hours = _hours(params)
+    code = params.get("region", "84")
+    if not re.fullmatch(r"\d{2}", code):
+        raise BadRequest("region : code INSEE à 2 chiffres (84 = Auvergne-Rhône-Alpes)")
+    try:
+        regions = query("SELECT * FROM api.eco2mix_regions()")
+    except psycopg.errors.UndefinedFunction:  # 330_api_eco2mix.sql pas encore déployé
+        return {"region": code, "name": None, "times": [], "hydraulique": [], "pompage": [], "regions": []}, \
+            {"hours": hours, "collected": False, "source": "RTE éCO2mix régional temps réel (ODRÉ)"}
+    known = {r["region_code"]: r for r in regions}
+    if known and code not in known:
+        raise BadRequest("region : " + ", ".join(sorted(known)))
+    last = known[code]["last"] if code in known else None  # table encore vide : aucune donnée, pas d'erreur
+    t0 = last - timedelta(hours=hours) + timedelta(minutes=15) if last else None
+    rows = query("SELECT * FROM api.eco2mix_region_series(%s, %s, %s)",
+                 (code, t0, last + timedelta(minutes=15))) if last else []
+    data = {
+        "region": code, "name": known[code]["region"] if code in known else None,
+        "times": [r["time"] for r in rows],
+        "hydraulique": [r["hydraulique"] for r in rows],
+        "pompage": [r["pompage"] for r in rows],
+        "regions": [{"code": r["region_code"], "name": r["region"], "first": r["first"], "last": r["last"]}
+                    for r in regions],
+    }
+    return data, {"from": t0, "last": last, "hours": hours, "step": "15min", "unit": "MW", "collected": True,
+                  "source": "RTE éCO2mix régional temps réel (ODRÉ)"}
+
+
 ROUTES = {
     "hydro/plants": plants,
     "hydro/installations": installations,
@@ -214,4 +257,5 @@ ROUTES = {
     "hydro/yearly": yearly,
     "hydro/outages": outages,
     "hydro/reservoirs": reservoirs,
+    "hydro/regional": regional,
 }

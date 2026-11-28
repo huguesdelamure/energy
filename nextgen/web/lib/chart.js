@@ -102,7 +102,8 @@ function stepValue(points, t) {
 export function timeChart(container, opts) {
   const { x0, x1, height = 180, yMin = 0, yFmt = (v) => f.int(v / 1000), series, band, refs = [], now, readout, ariaLabel = "" } = opts;
   const all = series.flatMap((s) => s.points.map((p) => p[1])).concat(refs.map((r) => r.v), band ? band.points.map((p) => p[2]) : []);
-  const yMax = opts.yMax ?? Math.max(1, ...all.filter((v) => v != null)) * 1.05;
+  // Pas de Math.max(...all) : Safari plafonne vers 65 536 arguments (30 séries de 92 jours le dépassent).
+  const yMax = opts.yMax ?? Math.max(1, f.extent(all, 1, 1)[1]) * 1.05;
   const pad = { l: 34, r: 8, t: 6, b: 18 };
 
   return responsive(container, (w) => {

@@ -94,12 +94,17 @@ export async function render(app, { signal }) {
   g5.append(outP.el);
   app.append(head, kpiSlot, g1, g2, g3, g4, g5);
 
-  // Requêtes partagées entre les indicateurs et les panneaux ; chaque consommateur gère son échec.
-  const plants24 = get("hydro/plants", { hours: 24 }, signal);
-  const outages = get("hydro/outages", {}, signal);
-  const yearly = get("hydro/yearly", {}, signal);
-  const resFR = get("hydro/reservoirs", { countries: "FR" }, signal);
-  const installs = get("hydro/installations", {}, signal);
+  // Requêtes partagées entre les indicateurs et les panneaux : une seule requête tant qu'elle réussit ; un échec
+  // est oublié, pour que « Réessayer » relance vraiment la requête.
+  const shared = (endpoint, params) => {
+    let p = null;
+    return () => (p ??= get(endpoint, params, signal).catch((e) => { p = null; throw e; }));
+  };
+  const plants24 = shared("hydro/plants", { hours: 24 });
+  const outages = shared("hydro/outages", {});
+  const yearly = shared("hydro/yearly", {});
+  const resFR = shared("hydro/reservoirs", { countries: "FR" });
+  const installs = shared("hydro/installations", {});
 
   renderKpis(kpiSlot, { plants24, outages, yearly, resFR }, signal);
   renderWall(wallP, plants24, signal);
@@ -115,7 +120,7 @@ export async function render(app, { signal }) {
 // --- Indicateurs ---------------------------------------------------------------------------------------------------
 
 function renderKpis(slot, { plants24, outages, yearly, resFR }, signal) {
-  Promise.allSettled([plants24, outages, yearly, resFR]).then(([p, o, y, r]) => {
+  Promise.allSettled([plants24(), outages(), yearly(), resFR()]).then(([p, o, y, r]) => {
     if (signal.aborted) return;
     const items = [];
     if (p.status === "fulfilled") {
@@ -135,7 +140,8 @@ function renderKpis(slot, { plants24, outages, yearly, resFR }, signal) {
     if (o.status === "fulfilled") {
       const on = o.value.data.filter((m) => m.ongoing);
       const eics = new Set(on.map((m) => m.eic || m.unit));
-      const mw = on.reduce((s, m) => s + Math.max(0, (m.capacity ?? 0) - (m.available ?? 0)), 0);
+      // Puissance disponible inconnue : message compté, MW non (on ne suppose pas un arrêt complet).
+      const mw = on.reduce((s, m) => s + (m.available == null ? 0 : Math.max(0, (m.capacity ?? 0) - m.available)), 0);
       items.push({ label: "Groupes indisponibles", value: f.int(eics.size), unit: "groupes", sub: `${f.int(mw)} MW, messages REMIT en cours`, hot: eics.size > 0 });
     } else items.push({ label: "Groupes indisponibles", value: "–", sub: "données indisponibles" });
     if (y.status === "fulfilled") {
@@ -191,7 +197,7 @@ function renderWall(p, plants24, signal) {
   const tools = h('<div class="tools"></div>');
   tools.append(choice("Fenêtre", [["24", "24 h"], ["72", "72 h"], ["168", "7 j"]], hours, (v) => { hours = v; setQuery({ mur: v === "24" ? null : v }); draw(); }));
   p.tools.append(tools);
-  const draw = () => load(p.body, () => (hours === "24" ? plants24 : get("hydro/plants", { hours }, signal)), (res) => {
+  const draw = () => load(p.body, () => (hours === "24" ? plants24() : get("hydro/plants", { hours }, signal)), (res) => {
     const all = res.data ?? [];
     const sites = all.filter((s) => s.published);
     if (!sites.length || !res.meta.from || !res.meta.last) return empty(p.body, "Aucune production publiée sur la fenêtre.");
@@ -223,7 +229,8 @@ function drawWall(p, sites, hidden, meta) {
     const on = (s.outages ?? []).filter((o) => t(o.start) <= now && now < t(o.end));
     const groups = new Set(on.map((o) => o.unit));
     const back = on.length ? Math.min(...on.map((o) => t(o.end))) : null;
-    const stopped = on.every((o) => !(o.available > 0));
+    // « arrêté » seulement si la puissance disponible est connue et nulle ; inconnue = « indisponible ».
+    const stopped = on.every((o) => o.available != null && o.available <= 0);
     const flag = groups.size
       ? `${groups.size} groupe${groups.size > 1 ? "s" : ""} ${stopped ? `arrêté${groups.size > 1 ? "s" : ""}` : "indisponible" + (groups.size > 1 ? "s" : "")}, retour ${f.day(back)}`
       : "";
@@ -365,7 +372,7 @@ function renderMap(p, tp, installs, signal, st) {
     view?.redraw();
   });
 
-  load(p.body, () => Promise.all([installs, countries()]), ([res, rings]) => {
+  load(p.body, () => Promise.all([installs(), countries()]), ([res, rings]) => {
     data = (res.data ?? []).slice().sort((a, b) => (b.mw ?? 0) - (a.mw ?? 0)); // grands cercles dessous
     if (!data.length) { legend.innerHTML = ""; return empty(p.body, "Aucune installation dans le registre."); }
     const techs = [...new Set(data.map((d) => d.technology))].sort((a, b) => Object.keys(TECH).indexOf(a) - Object.keys(TECH).indexOf(b));
@@ -423,7 +430,7 @@ function renderMap(p, tp, installs, signal, st) {
     draw();
     tp.body.querySelector(`button.sort[data-k="${k}"]`)?.focus();
   });
-  load(tp.body, () => installs, (res) => {
+  load(tp.body, installs, (res) => {
     rows = res.data ?? [];
     const mw = rows.reduce((s, d) => s + (d.mw ?? 0), 0);
     tp.note.textContent = `${f.int(rows.length)} installations, ${f.dec1(mw / 1000)} GW ; cliquer un en-tête pour trier`;
@@ -442,17 +449,19 @@ function renderStep(p, signal, st) {
   if (!fr) p.tools.append(choice("Période", STEP_PERIODS.map(([k, l]) => [k, l]), period, (v) => { period = v; setQuery({ step: v === "7j" ? null : v }); draw(); }));
   const draw = () => {
     st.reset();
-    const now = Date.now();
+    // Fin arrondie à l'heure suivante : URL stable d'un affichage à l'autre, donc servie par le cache de l'API.
+    const now = Math.ceil(Date.now() / 3600000) * 3600000;
     const from = fr ? fr.from : new Date(now - STEP_PERIODS.find(([k]) => k === period)[2] * DAY);
     const to = fr ? fr.to : new Date(now);
-    if (fr && fr.days > 400) {
+    // Durée réelle (pas fr.days arrondi) : une plage de 400 jours qui traverse un changement d'heure fait 400 j ± 1 h.
+    if (fr && fr.to - fr.from > 400 * DAY) {
       p.note.textContent = `du ${f.date(fr.from)} au ${f.date(fr.to - DAY)}`;
       return empty(p.body, "Période trop longue pour ce panneau.", "400 jours au plus : raccourcir la période libre.");
     }
     load(p.body, () => get("hydro/step", { from: from.toISOString(), to: to.toISOString() }, signal), (res) => {
       const d = res.data ?? {};
       const times = (d.times ?? []).map(t);
-      if (!times.length) return empty(p.body, "Aucune donnée STEP publiée sur la période.");
+      if (!times.length) { p.el.querySelector(".legend")?.remove(); return empty(p.body, "Aucune donnée STEP publiée sur la période."); }
       const hourly = res.meta.step !== "day";
       const gen = d.gen ?? [], cons = d.cons ?? [], price = d.price ?? [];
       const pts = (arr, sign = 1) => times.map((x, i) => [x, arr[i] == null ? null : sign * arr[i]]);
@@ -505,11 +514,14 @@ function renderStep(p, signal, st) {
         if (gen[i] == null && cons[i] == null) return;
         const key = f.parisDay(x);
         let c = byDay.get(key);
-        if (!c) { c = { t: f.parisMidnight(key), label: key, v: new Array(24).fill(null) }; byDay.set(key, c); cols.push(c); }
-        c.v[+f.hm(x).slice(0, 2)] = (gen[i] ?? 0) - (cons[i] ?? 0);
+        if (!c) { c = { t: f.parisMidnight(key), label: key, v: new Array(24).fill(null), n: new Array(24).fill(0) }; byDay.set(key, c); cols.push(c); }
+        // Passage à l'heure d'hiver : deux pas tombent sur 02:00, on en fait la moyenne au lieu d'écraser le premier.
+        const hh = +f.hm(x).slice(0, 2), v = (gen[i] ?? 0) - (cons[i] ?? 0);
+        c.v[hh] = c.n[hh] ? (c.v[hh] * c.n[hh] + v) / (c.n[hh] + 1) : v;
+        c.n[hh]++;
       });
       if (!cols.length) { heat.remove(); sub.remove(); return; }
-      const M = Math.max(1, ...cols.flatMap((c) => c.v.filter((v) => v != null).map(Math.abs)));
+      const M = Math.max(1, f.extent(cols.flatMap((c) => c.v.filter((v) => v != null).map(Math.abs)), 1, 1)[1]);
       const net = (v) => `${f.int(Math.abs(v))} MW ${v < 0 ? "pompage net" : "turbinage net"}`;
       // Mêmes couleurs que les courbes : pompage net en --hydro-step, turbinage net en --color-series, autour d'un gris.
       const colorFn = (v) => `color-mix(in oklch, var(${v < 0 ? "--hydro-step" : "--color-series"}) ${Math.round(Math.min(1, Math.abs(v) / M) * 100)}%, var(--heat-mid))`;
@@ -531,7 +543,7 @@ const YTYPES = [["total", "total"], ["fil", "fil de l’eau"], ["lac", "lac"], [
 function renderYearly(p, yearly, signal, st) {
   let what = YTYPES.some(([k]) => k === query().hydraulicite) ? query().hydraulicite : "total";
   p.tools.append(choice("Type", YTYPES, what, (v) => { what = v; setQuery({ hydraulicite: v === "total" ? null : v }); draw(); }));
-  const draw = () => load(p.body, () => yearly, (r) => {
+  const draw = () => load(p.body, yearly, (r) => {
     st.reset();
     const d = r.data ?? {};
     const col = (d.columns ?? []).indexOf(what);
@@ -548,14 +560,14 @@ function renderYearly(p, yearly, signal, st) {
       fmt: twh,
       points: d.years[y].filter((x) => x[col] != null).map((x) => [base + (x[0] - 1) * DAY, x[col]]),
     })).filter((s) => s.points.length);
-    if (!series.length) return empty(p.body, "Cumul annuel pas encore calculé.");
+    if (!series.length) { p.el.querySelector(".legend")?.remove(); return empty(p.body, "Cumul annuel pas encore calculé."); }
     const curS = series.find((s) => s.label === cur);
     const lastDoy = d.years[cur].at(-1)[0];
     const prevAt = d.years[String(+cur - 1)]?.find((x) => x[0] === lastDoy)?.[col];
     const label = YTYPES.find(([k]) => k === what)[1];
     p.note.textContent = `TWh cumulés depuis le 1er janvier, ${label}, ${keys[0]}–${cur}`;
     p.el.querySelector(".legend")?.remove();
-    p.el.append(h(`<div class="legend"><span><i class="sw ln" style="--c: var(--color-ink)"></i>${cur}</span><span><i class="sw" style="background: linear-gradient(90deg, var(--ord-lo), var(--ord-hi))"></i>${keys[0]} à ${+cur - 1}, du plus ancien (sombre) au plus récent</span></div>`));
+    p.el.append(h(`<div class="legend"><span><i class="sw ln" style="--c: var(--color-ink)"></i>${cur}</span><span><i class="sw" style="background: linear-gradient(90deg, var(--ord-lo), var(--ord-hi))"></i>${keys[0]} à ${+cur - 1}, du plus ancien (atténué) au plus récent</span></div>`));
     p.body.innerHTML = '<div class="pb chart"></div>';
     st.add(timeChart(p.body.firstChild, {
       x0: base, x1: base + 366 * DAY, height: 240, yFmt: (v) => f.int(v / 1000), series, readout: p.readout, tFmt: f.day,
@@ -579,7 +591,7 @@ function renderReservoirs(p, resFR, signal, st) {
   };
   fill([]);
   sel.addEventListener("change", () => { country = sel.value; setQuery({ reservoir: country === "FR" ? null : country }); draw(); });
-  const draw = () => load(p.body, () => (country === "FR" ? resFR : get("hydro/reservoirs", { countries: country }, signal)), (r) => {
+  const draw = () => load(p.body, () => (country === "FR" ? resFR() : get("hydro/reservoirs", { countries: country }, signal)), (r) => {
     st.reset();
     const list = r.data?.countries ?? [];
     fill(list);
@@ -588,6 +600,7 @@ function renderReservoirs(p, resFR, signal, st) {
     const name = regionName(country);
     if (!keys.length) {
       p.note.textContent = `${name}, stock hebdomadaire ENTSO-E`;
+      p.el.querySelector(".legend")?.remove();
       const have = list.map((c) => regionName(c.code)).join(", ");
       return empty(p.body, "Collecte en cours.", `Les stocks hebdomadaires de ce pays ne sont pas encore chargés.${have ? ` Déjà disponibles : ${f.esc(have)}.` : ""}`);
     }
@@ -647,7 +660,7 @@ function renderOutages(p, outages, signal) {
       .join("")}</tbody></table></div>${shown.length < rows.length ? `<div class="pb"><button class="btn" type="button">Afficher ${f.int(Math.min(rows.length - shown.length, 200))} de plus (${f.int(rows.length - shown.length)} restants)</button></div>` : ""}`;
     p.body.querySelector(".pb .btn")?.addEventListener("click", () => { limit += 200; show(); });
   };
-  load(p.body, () => outages, (r) => {
+  load(p.body, outages, (r) => {
     // Tri par fin (instants, les décalages +01:00 et +02:00 se mélangent), en cours d'abord à fin égale.
     data = (r.data ?? []).slice().sort((a, b) => (Date.parse(a.end) || Infinity) - (Date.parse(b.end) || Infinity) || (b.ongoing - a.ongoing));
     show();

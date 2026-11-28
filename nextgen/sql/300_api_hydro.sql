@@ -66,11 +66,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT l.identifier, l.version, l.unit_eic, l.unit_name, l.asset_type,
          CASE l.fuel_type WHEN 'HYDRO_PUMPED_STORAGE' THEN 'step' WHEN 'HYDRO_WATER_RESERVOIR' THEN 'lac' ELSE 'fil' END,
          l.type, l.reason, l.remarks, l.publication, l.start_date, l.end_date,
-         (SELECT min(v.available) FROM raw.rte_unavailability_value v
-          WHERE v.message_id = l.message_id AND v.end_date > as_of),
+         -- Puissance disponible à as_of (palier en cours) ; pour un arrêt à venir, le minimum annoncé. Prendre le
+         -- minimum de tous les paliers non échus affichait « arrêté » un groupe qui ne s'arrête que plus tard.
+         coalesce(
+           (SELECT min(v.available) FROM raw.rte_unavailability_value v
+            WHERE v.message_id = l.message_id AND v.start_date <= as_of AND v.end_date > as_of),
+           (SELECT min(v.available) FROM raw.rte_unavailability_value v
+            WHERE v.message_id = l.message_id AND v.end_date > as_of)),
          l.installed_capacity
   FROM latest l
-  WHERE l.status = 'ACTIVE' AND l.end_date > as_of
+  WHERE l.status = 'ACTIVE' AND l.end_date > as_of AND l.start_date IS NOT NULL
   ORDER BY l.end_date, l.unit_name
 $$;
 
@@ -154,7 +159,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   WITH o AS (
     SELECT regexp_replace(o.name, '-\d+$', '') AS plant, o.*
     FROM raw.odre_installation o
-    WHERE o.filiere_code = 'HYDLQ'
+    WHERE o.filiere_code = 'HYDLQ' AND o.name IS NOT NULL  -- sans nom : pas de centrale à quoi les rattacher
       AND o.snapshot = coalesce(
         (SELECT 'current'::text WHERE EXISTS (SELECT FROM raw.odre_installation WHERE snapshot = 'current')),
         (SELECT z.snapshot FROM raw.odre_installation z WHERE z.filiere_code = 'HYDLQ' ORDER BY z.year DESC LIMIT 1))
