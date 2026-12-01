@@ -274,13 +274,22 @@ def outages(params: dict):
 
 
 def yearly(params: dict):
-    """Disponibilité et production moyennes par jour, regroupées par année (superposition des années)."""
+    """Disponibilité et production moyennes par jour, regroupées par année (superposition des années). cumulative : TWh
+    produits depuis le 1er janvier, jours terminés seulement ; moyenne x durée du jour (23 à 25 h), pour que les heures
+    absentes chez RTE ne manquent pas au total."""
     rows = query("SELECT * FROM api.nuclear_daily(%s, %s)", (datetime(2015, 1, 1).date(), (datetime.now(PARIS) + timedelta(days=400)).date()))
     years: dict[int, list] = {}
+    cum: dict[int, float] = {}
+    today = datetime.now(PARIS).date()
     for r in rows:
-        d = r["day"]
-        years.setdefault(d.year, []).append([d.timetuple().tm_yday, r["available"], r["available_min"], r["production"]])
-    return [{"year": y, "days": v} for y, v in sorted(years.items())], {"columns": ["day_of_year", "available", "available_min", "production"]}
+        d, total = r["day"], None
+        if r["production"] is not None and d < today:
+            start, end = (datetime(x.year, x.month, x.day, tzinfo=PARIS).astimezone(UTC) for x in (d, d + timedelta(days=1)))
+            total = cum[d.year] = cum.get(d.year, 0.0) + r["production"] * (end - start).total_seconds() / 3600 / 1e6
+        years.setdefault(d.year, []).append([d.timetuple().tm_yday, r["available"], r["available_min"], r["production"],
+                                             None if total is None else round(total, 3)])
+    return [{"year": y, "days": v} for y, v in sorted(years.items())], {
+        "columns": ["day_of_year", "available", "available_min", "production", "cumulative"]}
 
 
 def recent(params: dict):

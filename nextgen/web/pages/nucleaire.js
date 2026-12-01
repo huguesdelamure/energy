@@ -38,16 +38,20 @@ export async function render(app, { signal }) {
   col.append(av.el, pr.el, rt.el);
   grid.append(mx.el, col);
   const yearlyP = panel({ title: "Par année", note: "moyenne journalière, GW" });
+  const cumP = panel({ title: "Cumul annuel", note: "TWh cumulés depuis le 1er janvier" });
   const remit = panel({ title: "Messages REMIT du parc", note: "", readout: false });
   const grid2 = h('<div class="grid even"></div>');
   grid2.append(vintages.el, yearlyP.el);
   const wallGrid = h('<div class="grid one"></div>');
   wallGrid.append(wall.el);
+  const cumGrid = h('<div class="grid one"></div>');
+  cumGrid.append(cumP.el);
   const grid3 = h('<div class="grid one"></div>');
   grid3.append(remit.el);
-  app.append(head, kpiSlot, wallGrid, grid, grid2, grid3);
+  app.append(head, kpiSlot, wallGrid, grid, cumGrid, grid2, grid3);
 
   const status = get("nuclear/status", {}, signal);
+  const yearly = get("nuclear/yearly", {}, signal);
   const opts = { signal };
   const ctx = (res) => ({ s: res.data.summary, now: t(res.meta.now), win: res.meta.window.map(t) });
 
@@ -58,7 +62,7 @@ export async function render(app, { signal }) {
     head.querySelector("p").textContent = `${s.units} tranches, ${f.int(s.capacity)} MW installés`;
 
     const kp = s.mw_last != null ? s.mw_last / s.capacity : null;
-    kpiSlot.replaceWith(kpis([
+    const items = [
       { label: "Disponible", value: f.int(s.available), unit: "MW", sub: `${f.pct(s.available / s.capacity)} % de l’installé` },
       { label: `Production ${s.last_hour ? f.hm(s.last_hour) : ""}`, value: f.int(s.mw_last), unit: "MW", sub: `Kp ${f.pct(kp)} %` },
       { label: "En marche", value: s.running ?? "–", unit: `/ ${s.units}`, sub: `plus de 20 MW à ${s.last_hour ? f.hm(s.last_hour) : "–"}` },
@@ -68,8 +72,19 @@ export async function render(app, { signal }) {
       { label: "Indisponible", value: f.int(s.capacity - s.available), unit: "MW", sub: "arrêts et réductions", hot: true },
       { label: "Retours sous 7 j", value: `+${f.int(s.back_7d_mw)}`, unit: "MW", sub: "selon REMIT" },
       { label: "Disponible à J+30", value: f.int(s.available_30d), unit: "MW", sub: `au ${f.day(now + 30 * DAY)}, annoncé` },
-    ]));
-
+    ];
+    let tiles = kpis(items);
+    kpiSlot.replaceWith(tiles);
+    // Ajouté à l'arrivée du cumul, sans retarder les autres compteurs.
+    yearly.then((r) => {
+      const c = cumulative(r.data);
+      if (!c) return;
+      const diff = c.ref ? (c.last[4] - c.ref[4]) / c.ref[4] : null;
+      items.splice(2, 0, { label: `Production cumulée ${c.year}`, value: f.dec1(c.last[4]), unit: "TWh", sub: diff == null ? "depuis le 1er janvier" : `${diff >= 0 ? "+" : "−"}${f.pct(Math.abs(diff))} % par rapport à ${c.year - 1} à date` });
+      const next = kpis(items);
+      tiles.replaceWith(next);
+      tiles = next;
+    }).catch(() => {});
   }).catch(() => {});
 
   renderMatrix(mx, status, signal);
@@ -111,7 +126,8 @@ export async function render(app, { signal }) {
   }, { ...opts, rows: 8 });
 
   renderVintages(vintages, signal);
-  renderYearly(yearlyP, signal);
+  renderYearly(yearlyP, yearly, signal);
+  renderCumulative(cumP, yearly, signal);
   renderRemit(remit, signal);
 }
 
@@ -202,7 +218,7 @@ function renderRemit(p, signal) {
 }
 
 // Années superposées par jour de l'année : année en cours, précédente, moyenne et plage des autres.
-function renderYearly(p, signal) {
+function renderYearly(p, res, signal) {
   const REF = Date.UTC(2000, 0, 1);
   const x = (doy) => REF + (doy - 1) * DAY;
   let what = query().annee === "production" ? "production" : "available";
@@ -211,7 +227,6 @@ function renderYearly(p, signal) {
     setQuery({ annee: v === "production" ? v : null });
     draw();
   }));
-  const res = get("nuclear/yearly", {}, signal);
   const draw = () => load(p.body, () => res, (r) => {
     const col = what === "available" ? 1 : 3;
     const years = r.data.filter((y) => y.days.some((d) => d[col] != null));
@@ -240,6 +255,40 @@ function renderYearly(p, signal) {
     });
   }, { signal });
   draw();
+}
+
+// Dernier cumul de l'année en cours, et celui de l'année précédente au même jour de l'année.
+function cumulative(data) {
+  const year = data.findLast((y) => y.days.some((d) => d[4] != null))?.year;
+  if (!year) return null;
+  const last = data.find((y) => y.year === year).days.findLast((d) => d[4] != null);
+  const ref = data.find((y) => y.year === year - 1)?.days.find((d) => d[0] === last[0] && d[4] != null);
+  return { year, last, ref };
+}
+
+function renderCumulative(p, res, signal) {
+  load(p.body, () => res, (r) => {
+    const c = cumulative(r.data);
+    if (!c) return empty(p.body, "Cumul annuel pas encore calculé.");
+    const base = f.parisMidnight(`${c.year}-01-01`);
+    const years = r.data.filter((y) => y.days.some((d) => d[4] != null));
+    const first = years[0].year;
+    const series = years.map((y, i) => ({
+      label: String(y.year),
+      color: y.year === c.year ? "var(--color-ink)" : `color-mix(in oklch, var(--ord-hi) ${Math.round((100 * i) / Math.max(1, years.length - 2))}%, var(--ord-lo))`,
+      cls: y.year === c.year ? "s1 thick" : "s1",
+      fmt: f.dec1,
+      points: y.days.filter((d) => d[4] != null).map((d) => [base + (d[0] - 1) * DAY, d[4]]),
+    }));
+    p.note.textContent = `TWh cumulés depuis le 1er janvier, ${first}–${c.year}, données RTE`;
+    p.el.append(h(`<div class="legend"><span><i class="sw ln" style="--c: var(--color-ink)"></i>${c.year}</span><span><i class="sw" style="background: linear-gradient(90deg, var(--ord-lo), var(--ord-hi))"></i>${first} à ${c.year - 1}, du plus ancien (atténué) au plus récent</span></div>`));
+    p.body.innerHTML = '<div class="pb chart"></div>';
+    timeChart(p.body.firstChild, {
+      x0: base, x1: base + 366 * DAY, height: 260, yFmt: f.int, series, readout: p.readout, tFmt: f.day,
+      idle: `${c.year} au ${f.day(base + (c.last[0] - 1) * DAY)} <b>${f.dec1(c.last[4])} TWh</b>${c.ref ? ` ; ${c.year - 1} à la même date <b>${f.dec1(c.ref[4])} TWh</b>` : ""}`,
+      ariaLabel: "Production nucléaire cumulée depuis le 1er janvier, par année",
+    });
+  }, { signal });
 }
 
 // Disponibilité annoncée à plusieurs dates passées, sur un an glissant et six mois à venir, plus la production.
