@@ -80,12 +80,12 @@ export function wall(container, readout, { units, recent, order = "nom", backs =
     for (const c of cells) {
       const u = c.u;
       const back = backs[u.code];
-      const flag = u.state === "off" ? `${kinds[u.code] ? `${kinds[u.code]} estimé` : "arrêt"}${back ? `, retour ${f.day(back)}` : ""}` : u.state === "reduced" ? `réduite à ${f.int(u.available)}${back ? `, ${f.day(back)}` : ""}` : "";
+      const flag = u.state === "off" ? `${kinds[u.code] ? f.OUTAGE_KINDS[kinds[u.code]] : "arrêt"}${back ? `<br>retour ${f.day(back)}` : ""}` : u.state === "reduced" ? `réduite à ${f.int(u.available)}${back ? `, ${f.day(back)}` : ""}` : "";
       c.key = u.code;
       html += `<a class="cell${(c.last ?? 0) <= 20 ? " off" : ""}" href="/nucleaire/${f.esc(u.code)}" data-k="${f.esc(u.code)}" title="${f.esc(f.unitName(u.name))}, palier ${f.esc(u.palier ?? "?")}" style="--pc:${pvar(u.palier)}">
   <div class="ch"><b>${f.esc(u.code)}</b><span class="tag">${f.esc(u.palier ?? "")}</span><span class="pn">PN ${f.int(u.capacity)}</span></div>
   <div class="cv"><span class="mw">${c.last == null ? "–" : f.int(c.last)}</span><span class="un">MW</span><span class="pct">${c.last == null ? "" : `${f.int((100 * c.last) / u.capacity)} %`}</span></div>
-  <div class="flag">${flag || "&nbsp;"}</div>
+  <div class="flag two">${flag || "&nbsp;"}</div>
   <div class="cg">${ticks(u.capacity).map((v) => `<span class="yl${v === u.capacity ? " pnl" : ""}" style="top:${y(v, u.capacity)}%">${f.int(v)}</span>`).join("")}
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       ${ticks(u.capacity).map((v) => `<line class="g${v === 0 || v === u.capacity ? "" : " h"}" x1="0" x2="100" y1="${y(v, u.capacity)}" y2="${y(v, u.capacity)}"/>`).join("")}

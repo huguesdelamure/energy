@@ -82,8 +82,8 @@ Différences avec Grafana :
   couches MVT des éoliennes, désactivées dans le dashboard Grafana.
 - Éolien terrestre par année d'installation : années de production lues en base (`odre.production_years`, Grafana et
   nextgen), l'original s'arrêtait à 2023 ; références IRENA (2021) et RTE (2022) inchangées.
-- Types d'arrêt nucléaire (ASR, VP, VD, VC) : estimés (`350_api_nuclear_outages.sql`), REMIT ne les publie pas ; affichés
-  « estimé ». Motifs tirés des remarques REMIT.
+- Types d'arrêt nucléaire (ASR, VP, VD, VC) : déduits de la durée annoncée (`350_api_nuclear_outages.sql`), REMIT ne
+  les publie pas ; affichés en toutes lettres. Motifs tirés des remarques REMIT.
 - `entsoe.cum_histo_per_unit` : capacité calculée une fois par unité, hors valeurs à 32 767 MW (Grafana dépassait 10 s).
 - Éolien en mer (`eolien-en-mer`, `340_api_offshore.sql`) : signe remis à l'endroit du 01/08 au 19/09/2023, publié inversé
   par RTE (Saint-Nazaire, Saint-Brieuc) ; ni Grafana ni Unités ne le corrigent.

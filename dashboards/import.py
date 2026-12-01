@@ -53,6 +53,8 @@ def adapt(text):
     text = text.replace("::production_type[], $bucket_width,", "::production_type[], '$bucket_width',")
     # Business Text >= 5 : handlebars n'est plus global dans les helpers, il est fourni par context.
     text = re.sub(r"(?<!context\.)handlebars\.registerHelper", "context.handlebars.registerHelper", text)
+    # Business Charts >= 7 : l'instance echarts est fournie par context.
+    text = re.sub(r"(?<![\w.])echartsInstance\.", "context.panel.chart.", text)
     # Liens absolus vers le site d'origine (liens de panels, entre dashboards) -> relatifs.
     return text.replace("https://energygraph.info/", "/")
 

@@ -84,8 +84,8 @@ export function outageShort(reason, remarks, type) {
   if (/^\W*(essai|test)/.test(r)) return "essai";
   return { FORESEEN_MAINTENANCE: "maintenance", FAILURE: "avarie", COMPLEMENTARY_INFORMATION: "arrêt ou baisse programmés", SHUTDOWN: "arrêt définitif" }[reason] ?? outageReason(reason);
 }
-// Type d'arrêt estimé par l'API (REMIT ne le publie pas).
+// Type d'arrêt déduit par l'API de la durée annoncée (REMIT ne le publie pas).
 export const OUTAGE_KINDS = { ASR: "simple rechargement", VP: "visite partielle", VD: "visite décennale", VC: "visite complète" };
 export const outageKind = (o) =>
-  o?.kind ? `<span class="tag" title="${OUTAGE_KINDS[o.kind]}, type estimé : ${int(o.planned_days)} j annoncés un an avant le début">${o.kind} estimé</span>` : "";
+  o?.kind ? `<span class="tag" title="type déduit de la durée annoncée un an avant le début : ${int(o.planned_days)} j">${OUTAGE_KINDS[o.kind]}</span>` : "";
 export const unitName = (n) => n.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase()).replace(/^St /, "Saint-");
