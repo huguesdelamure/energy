@@ -88,6 +88,11 @@ export function outageShort(reason, remarks, type) {
 }
 // Type d'arrêt déduit par l'API de la durée annoncée (REMIT ne le publie pas).
 export const OUTAGE_KINDS = { ASR: "simple rechargement", VP: "visite partielle", VD: "visite décennale", VC: "visite complète" };
+// Les visites décennales portent leur rang : VD4.
+export const kindName = (k) => (/^VD\d/.test(k) ? `${k.slice(2)}e visite décennale` : OUTAGE_KINDS[k]);
 export const outageKind = (o) =>
-  o?.kind ? `<span class="tag" title="type déduit de la durée annoncée un an avant le début : ${int(o.planned_days)} j">${OUTAGE_KINDS[o.kind]}</span>` : "";
+  o?.kind ? `<span class="tag" title="type déduit de la durée annoncée un an avant le début : ${int(o.planned_days)} j${/^VD\d/.test(o.kind) ? ", rang déduit de l’âge au premier couplage" : ""}">${kindName(o.kind)}</span>` : "";
 export const unitName = (n) => n.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase()).replace(/^St /, "Saint-");
+
+// Aire sous une ligne SVG, fermée sur la base y0 segment par segment : une heure absente laisse un trou.
+export const areaPath = (d, y0) => d.replace(/M([\d.]+),[^M]*/g, (seg, x) => `${seg}V${y0}H${x}Z`);

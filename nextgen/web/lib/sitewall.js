@@ -113,7 +113,6 @@ export function drawWall(p, sites, meta, { groups, hidden, name, tag = true }) {
     // Un trait trop près de la capacité (moins de 13 % de la hauteur) est omis : libellés lisibles.
     const ticks = c.cap ? [...ax.ticks.filter((v) => v <= 0 || (c.cap - v) / (c.top - ax.bottom) >= 0.13), c.cap] : ax.ticks;
     const d = path(c);
-    const full = c.vals.every((v) => v != null);
     const kind = kindOf(s.type);
     const unitList = (s.units ?? []).map((u) => `${siteName(u.name)}${u.capacity ? ` ${f.int(u.capacity)} MW` : ""}`).join(", ");
     return `<div class="cell" data-k="${c.k}" title="${f.esc(siteName(s.site))}, ${f.esc(kind[0])}${unitList ? ` : ${f.esc(unitList)}` : ""}" style="--pc: var(${kind[1]})">
@@ -123,7 +122,7 @@ export function drawWall(p, sites, meta, { groups, hidden, name, tag = true }) {
   <div class="cg">${ticks.map((v) => `<span class="yl${v === c.cap ? " pnl" : ""}" style="top:${y(v)}%">${f.int(v)}</span>`).join("")}
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       ${ticks.map((v) => `<line class="${v === 0 ? "z" : v === c.cap ? "g" : "g h"}" x1="0" x2="100" y1="${y(v)}" y2="${y(v)}"/>`).join("")}
-      ${full && d ? `<path class="pf" d="${d}V${y(0)}H0Z"/>` : ""}
+      <path class="pf" d="${f.areaPath(d, y(0))}"/>
       <path class="pr" d="${d}"/>
       <line class="cur" x1="0" x2="0" y1="0" y2="100" visibility="hidden"/>
     </svg></div>

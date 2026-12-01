@@ -202,7 +202,7 @@ function renderRemit(p, signal) {
       rows = rows.filter((m) => !seen.has(m.identifier) && seen.add(m.identifier));
     }
     if (etat === "actifs") rows = rows.filter((m) => m.status === "ACTIVE");
-    if (term) rows = rows.filter((m) => `${m.unit} ${m.code} ${m.identifier} ${f.outageShort(m.reason, m.remarks, m.type)} ${m.kind ? `${m.kind} ${f.OUTAGE_KINDS[m.kind]}` : ""} ${m.remarks ?? ""}`.toLowerCase().includes(term));
+    if (term) rows = rows.filter((m) => `${m.unit} ${m.code} ${m.identifier} ${f.outageShort(m.reason, m.remarks, m.type)} ${m.kind ? `${m.kind} ${f.kindName(m.kind)}` : ""} ${m.remarks ?? ""}`.toLowerCase().includes(term));
     p.note.textContent = `${fr ? `du ${f.date(fr.from)} au ${f.date(fr.to - DAY)}` : "−1 an à +6 mois"}, ${f.int(rows.length)} message${rows.length > 1 ? "s" : ""}, du plus récemment publié au plus ancien`;
     if (!rows.length) return empty(p.body, "Aucun message pour ce filtre.");
     const shown = rows.slice(0, limit);

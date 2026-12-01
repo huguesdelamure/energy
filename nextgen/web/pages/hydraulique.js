@@ -261,7 +261,6 @@ function drawWall(p, sites, hidden, meta) {
     const { s, ax, y } = c;
     const ticks = c.cap ? [...ax.ticks, c.cap] : ax.ticks;
     const d = path(c);
-    const full = c.vals.every((v) => v != null);
     const kind = KINDS[s.type] ?? [s.type, "--color-muted"];
     return `<div class="cell" data-k="${c.k}" title="${f.esc(siteName(s.site))}, ${f.esc(kind[0])}, ${s.units?.length ?? 0} groupe${(s.units?.length ?? 0) > 1 ? "s" : ""}" style="--pc: var(${kind[1]})">
   <div class="ch"><b>${f.esc(siteName(s.site))}</b><span class="tag">${f.esc(kind[0])}</span></div>
@@ -270,7 +269,7 @@ function drawWall(p, sites, hidden, meta) {
   <div class="cg">${ticks.map((v) => `<span class="yl${v === c.cap ? " pnl" : ""}" style="top:${y(v)}%">${f.int(v)}</span>`).join("")}
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       ${ticks.map((v) => `<line class="${v === 0 ? "z" : v === c.cap ? "g" : "g h"}" x1="0" x2="100" y1="${y(v)}" y2="${y(v)}"/>`).join("")}
-      ${full ? `<path class="pf" d="${d}V${y(0)}H0Z"/>` : ""}
+      <path class="pf" d="${f.areaPath(d, y(0))}"/>
       <path class="pr" d="${d}"/>
       <line class="cur" x1="0" x2="0" y1="0" y2="100" visibility="hidden"/>
     </svg></div>

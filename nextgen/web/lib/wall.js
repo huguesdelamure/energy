@@ -84,14 +84,14 @@ export function wall(container, readout, { units, recent, order = "nom", backs =
       const u = c.u;
       const back = backs[u.code];
       const isForced = forced[u.code];
-      const what = u.state === "off" ? (isForced ? "arrêt fortuit" : f.OUTAGE_KINDS[kinds[u.code]] ?? "arrêt")
+      const what = u.state === "off" ? (isForced ? "arrêt fortuit" : f.kindName(kinds[u.code]) ?? "arrêt")
         : u.state === "reduced" ? (isForced ? `baisse fortuite, ${f.int(u.available)} MW` : `réduite à ${f.int(u.available)} MW`) : "";
       const from = since[u.code];
       const when = from && back ? `du ${f.dayYear(from)} au ${f.dayYear(back)}` : from ? `depuis le ${f.dayYear(from)}` : back ? `retour ${f.dayYear(back)}` : "";
       // Arrêt annoncé sous 7 jours : seul, ou sous la baisse en cours.
       const ns = u.next_stop;
       const soon = ns ? `arrêt prévu ${f.day(t(ns.start))} ${f.hm(t(ns.start))}` : "";
-      const then = !ns ? "" : ns.kind ? `${f.OUTAGE_KINDS[ns.kind]}${ns.back ? `, ${f.days(t(ns.back) - t(ns.start))}` : ""}` : ns.back ? `jusqu’au ${f.dayYear(t(ns.back))}` : "";
+      const then = !ns ? "" : ns.kind ? `${f.kindName(ns.kind)}${ns.back ? `, ${f.days(t(ns.back) - t(ns.start))}` : ""}` : ns.back ? `jusqu’au ${f.dayYear(t(ns.back))}` : "";
       const flag = what ? `${what}<br>${soon || when}` : soon && `${soon}<br>${then}`;
       c.key = u.code;
       html += `<a class="cell ${level(c.last, u.capacity)}" href="/nucleaire/${f.esc(u.code)}" data-k="${f.esc(u.code)}" title="${f.esc(f.unitName(u.name))}, palier ${f.esc(u.palier ?? "?")}" style="--pc:${pvar(u.palier)}">
@@ -101,7 +101,7 @@ export function wall(container, readout, { units, recent, order = "nom", backs =
   <div class="cg">${ticks(u.capacity).map((v) => `<span class="yl${v === u.capacity ? " pnl" : ""}" style="top:${y(v, u.capacity)}%">${f.int(v)}</span>`).join("")}
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       ${ticks(u.capacity).map((v) => `<line class="g${v === 0 || v === u.capacity ? "" : " h"}" x1="0" x2="100" y1="${y(v, u.capacity)}" y2="${y(v, u.capacity)}"/>`).join("")}
-      <path class="pf" d="${path(c.vals, n, u.capacity)}${c.vals.some((v) => v != null) ? "V100H0Z" : ""}"/>
+      <path class="pf" d="${f.areaPath(path(c.vals, n, u.capacity), 100)}"/>
       <path class="pr" d="${path(c.vals, n, u.capacity)}"/>
       <path class="av" d="${path(c.av, n, u.capacity)}"/>
       <line class="cur" x1="0" x2="0" y1="0" y2="100" visibility="hidden"/>
@@ -112,15 +112,12 @@ export function wall(container, readout, { units, recent, order = "nom", backs =
   }
   container.innerHTML = `<div class="wall-leg">${leg}</div><div class="wall">${html}</div>`;
 
-  // Les aires de remplissage ne doivent pas se refermer sur une série vide ou trouée : on garde la ligne seule
-  // quand il manque des heures.
   container.querySelectorAll(".cell").forEach((el, i) => {
     const c = cells.find((x) => x.key === el.dataset.k);
     c.el = el;
     c.mw = el.querySelector(".mw");
     c.pct = el.querySelector(".pct");
     c.cur = el.querySelector(".cur");
-    if (c.vals.some((v) => v == null)) el.querySelector(".pf").remove();
   });
   const grpEls = [...container.querySelectorAll(".lp")];
 
