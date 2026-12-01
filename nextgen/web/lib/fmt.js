@@ -16,6 +16,8 @@ export const pct = (x) => (ok(x) ? nf1.format(x * 100) : "–");
 export const gw = (mw) => (ok(mw) ? nf1.format(mw / 1000) : "–");
 // Dates : une date invalide (paramètre d'URL mal formé, valeur absente) s'affiche « – » au lieu de lever.
 export const day = (t) => (okDate(t) ? dDM.format(new Date(t)) : "–");
+// Jour et mois, avec l'année si ce n'est pas l'année en cours.
+export const dayYear = (t) => (parisDay(t).slice(0, 4) === parisDay().slice(0, 4) ? day(t) : date(t));
 export const date = (t) => (okDate(t) ? dDMY.format(new Date(t)) : "–");
 export const hm = (t) => (okDate(t) ? dHM.format(new Date(t)) : "–");
 export const dateTime = (t) => (okDate(t) ? `${dDMY.format(new Date(t))} ${dHM.format(new Date(t))}` : "–");

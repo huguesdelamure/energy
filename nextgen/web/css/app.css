@@ -80,6 +80,36 @@ button { color: inherit; }
 .sw.parea { background: color-mix(in oklch, var(--color-series) 22%, transparent); border-top: 1px solid var(--color-series); }
 .sw.a1 { height: 2px; background: var(--color-off); } .sw.a2 { height: 2px; background: var(--color-reduced); } .sw.a3 { height: 0; border-top: 1px dashed var(--color-ink-2); }
 
+/* Graphiques actifs : légende cliquable, mise en avant, liste au survol, zoom */
+.legend.active { align-items: center; }
+.legend .lks { display: flex; flex-wrap: wrap; gap: var(--space-3xs) var(--space-2xs); }
+.legend .lk { display: inline-flex; align-items: center; gap: var(--space-xs); padding: 0 var(--space-2xs); min-height: 24px; border: 0; background: transparent; font-size: var(--text-xs); color: var(--color-ink-2); cursor: pointer; }
+.legend .lk:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.legend .lk:active { background: var(--color-ink-rule); }
+.legend .lk[aria-pressed="false"] { color: var(--color-muted); text-decoration: line-through; }
+.legend .lk[aria-pressed="false"] .sw { opacity: 0.25; }
+.legend .lka { padding: 0 var(--space-2xs); min-height: 24px; border: 0; background: transparent; font-size: var(--text-xs); color: var(--color-muted); text-decoration: underline; cursor: pointer; }
+.legend .lka:hover { color: var(--color-ink); }
+.legend .lka:active { color: var(--color-ink-2); }
+.legend .lka:disabled { opacity: 0.4; cursor: not-allowed; }
+.legend .hint { color: var(--color-muted); }
+@media (hover: none) { .legend .hint { display: none; } }
+.tchart { position: relative; }
+.tchart .hit { cursor: crosshair; touch-action: pan-y; }
+svg.focus path { opacity: 0.22; }
+svg.focus path.hot { opacity: 1; stroke-width: 2.75; }
+svg .dot { fill: var(--color-ink); stroke: var(--color-paper-2); stroke-width: 1.5; pointer-events: none; }
+svg .zsel { fill: var(--color-series); fill-opacity: 0.18; pointer-events: none; }
+.tip { position: absolute; z-index: 5; pointer-events: none; padding: var(--space-2xs) var(--space-xs); border: var(--rule-hair) solid var(--color-ink-rule); background: var(--color-paper); color: var(--color-ink-2); font-size: var(--text-2xs); white-space: nowrap; }
+.tip b { color: var(--color-ink); font-weight: 500; }
+.tip table { border-collapse: collapse; }
+.tip td { padding: 0 var(--space-xs) 0 0; line-height: 1.5; }
+.tip td:last-child { padding-right: 0; }
+.tip .num { text-align: right; }
+.tip tr.hot { color: var(--color-ink); background: var(--color-paper-3); font-weight: 800; }
+.tip .sw { vertical-align: middle; }
+.zreset { position: absolute; top: 0; right: var(--space-md); z-index: 4; }
+
 /* Choix (cellules jointes) */
 .choice { display: inline-flex; border: var(--rule-hair) solid var(--color-ink-rule); }
 .choice button { background: transparent; border: 0; padding: var(--space-2xs) var(--space-sm); min-height: 28px; font-size: var(--text-xs); font-weight: 500; color: var(--color-muted); cursor: pointer; transition: background-color var(--dur-micro) steps(1), color var(--dur-micro) steps(1); }
@@ -156,7 +186,14 @@ svg a:focus-visible rect.on { stroke: var(--color-focus); stroke-width: 1; }
 .wall svg .pr { fill: none; stroke: var(--color-series); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .wall svg .av { fill: none; stroke: var(--color-off); stroke-width: 1.25; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
 .wall svg .cur { stroke: var(--color-ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.wall .off .ch b, .wall .off .mw { color: var(--color-off); }
+.wall .low { --lv: var(--color-low); }
+.wall .stop { --lv: var(--color-stop); }
+.wall :is(.low, .stop) { background: color-mix(in srgb, var(--lv) 11%, var(--color-paper-2)); }
+.wall :is(.low, .stop):hover { background: color-mix(in srgb, var(--lv) 18%, var(--color-paper-2)); }
+.wall :is(.low, .stop) :is(.ch b, .mw, .pct, .flag) { color: var(--lv); }
+.wall :is(.low, .stop) svg .pf { fill: var(--lv); }
+.wall :is(.low, .stop) svg .pr { stroke: var(--lv); }
+.wall .stop svg .av { stroke: var(--lv); }
 .sw.a1dash { height: 0; border-top: 2px dashed var(--color-off); }
 
 /* Tables */

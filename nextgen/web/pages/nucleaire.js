@@ -1,6 +1,6 @@
 // Parc nucléaire : état des tranches, matrice J-60..J+120, disponibilité annoncée, production, retours.
 import { get, t } from "../lib/api.js";
-import { matrix, timeChart } from "../lib/chart.js";
+import { matrix, timeChart, yearColor } from "../lib/chart.js";
 import { wall as drawWall } from "../lib/wall.js";
 import * as f from "../lib/fmt.js";
 import { freeRange, choice, empty, h, kpis, load, panel, query, setQuery } from "../lib/ui.js";
@@ -24,13 +24,13 @@ export async function render(app, { signal }) {
   });
   const av = panel({ title: "Puissance disponible", note: "GW, pointillé : installé", legend: '<span><i class="sw area"></i>Disponible, réalisé puis annoncé</span>' });
   const pr = panel({ title: "Production, 12 mois", note: "GW, moyenne journalière" });
-  const rt = panel({ title: "Retours prévus", note: "fin d’indisponibilité annoncée", readout: false });
+  const rt = panel({ title: "Arrêts et retours prévus", note: "début et fin annoncés à RTE (REMIT)", readout: false });
   rt.el.classList.add("returns");
 
   const wall = panel({
     title: "Production par tranche",
     note: "MW, échelle de 0 à la PN de chaque tranche",
-    legend: '<span><i class="sw line"></i>Production horaire</span><span><i class="sw a1dash"></i>Disponibilité déclarée (REMIT)</span><span><i class="sw off"></i>Moins de 20 MW</span><span>PN : puissance nette déclarée à RTE</span>',
+    legend: '<span><i class="sw line"></i>Production horaire</span><span><i class="sw a1dash"></i>Disponibilité déclarée (REMIT)</span><span><i class="sw" style="--c: var(--color-low)"></i>Moins de 90 % de la PN</span><span><i class="sw" style="--c: var(--color-stop)"></i>Moins de 1 MW</span><span>PN : puissance nette déclarée à RTE</span>',
   });
   const vintages = panel({ title: "Prévisions successives", note: "disponibilité annoncée à plusieurs dates, et production réalisée", legend: "" });
   const grid = h('<div class="grid"></div>');
@@ -117,10 +117,10 @@ export async function render(app, { signal }) {
     const { now } = ctx(res);
     const back = res.data.units.filter((u) => u.outage).sort((a, b) => (Date.parse(a.outage.back) || Infinity) - (Date.parse(b.outage.back) || Infinity));
     if (!back.length) return empty(rt.body, "Aucune indisponibilité en cours.");
-    rt.body.innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="num">Retour</th><th>Tranche</th><th class="num">MW</th><th>Type</th><th>Motif</th><th class="num">Dans</th></tr></thead><tbody>${back
+    rt.body.innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="num">Depuis</th><th class="num">Retour</th><th>Tranche</th><th class="num">MW</th><th>Type</th><th>Motif</th><th class="num">Dans</th></tr></thead><tbody>${back
       .map((u) => {
         const b = u.outage.back ? t(u.outage.back) : null;
-        return `<tr><td class="num">${b ? f.day(b) : "–"}</td><td><a href="/nucleaire/${f.esc(u.code)}">${f.esc(u.code)}</a></td><td class="num">${f.int(u.capacity - u.available)}</td><td>${u.outage.forced ? '<span class="tag forced">fortuit</span>' : "prog."}</td><td>${f.outageKind(u.outage) || f.esc(f.outageShort(u.outage.reason, u.outage.remarks, u.outage.type))}</td><td class="num">${b ? f.days(b - now) : "–"}</td></tr>`;
+        return `<tr><td class="num">${u.outage.since ? f.dayYear(t(u.outage.since)) : "–"}</td><td class="num">${b ? f.dayYear(b) : "–"}</td><td><a href="/nucleaire/${f.esc(u.code)}">${f.esc(u.code)}</a></td><td class="num">${f.int(u.capacity - u.available)}</td><td>${u.outage.forced ? '<span class="tag forced">fortuit</span>' : "prog."}</td><td>${f.outageKind(u.outage) || f.esc(f.outageShort(u.outage.reason, u.outage.remarks, u.outage.type))}</td><td class="num">${b ? f.days(b - now) : "–"}</td></tr>`;
       })
       .join("")}</tbody></table></div>`;
   }, { ...opts, rows: 8 });
@@ -233,24 +233,23 @@ function renderYearly(p, res, signal) {
     if (!years.length) return empty(p.body, "Agrégat pas encore calculé.");
     const cur = +f.parisDay().slice(0, 4);
     const pick = (y) => years.find((v) => v.year === y)?.days.filter((d) => d[col] != null).map((d) => [x(d[0]), d[col]]) ?? [];
-    const others = years.filter((y) => y.year < cur - 1);
+    const past = years.filter((y) => y.year < cur - 1);
     const byDoy = new Map();
-    for (const y of others) for (const d of y.days) if (d[col] != null) (byDoy.get(d[0]) ?? byDoy.set(d[0], []).get(d[0])).push(d[col]);
-    const doys = [...byDoy.keys()].sort((a, b) => a - b);
+    for (const y of past) for (const d of y.days) if (d[col] != null) (byDoy.get(d[0]) ?? byDoy.set(d[0], []).get(d[0])).push(d[col]);
+    const doys = [...byDoy.keys()].sort((m, n) => m - n);
     const band = doys.map((d) => [x(d), Math.min(...byDoy.get(d)), Math.max(...byDoy.get(d))]);
-    const mean = doys.map((d) => [x(d), byDoy.get(d).reduce((a, b) => a + b, 0) / byDoy.get(d).length]);
-    const span = others.length ? `${others[0].year}–${others.at(-1).year}` : "";
-    const series = [
-      { points: mean, cls: "a3", label: `moy. ${span}`, fmt: f.int },
-      { points: pick(cur - 1), cls: "a2", label: String(cur - 1), fmt: f.int },
-      { points: pick(cur), cls: "a1", label: String(cur), fmt: f.int },
-    ];
-    if (what === "available" && years.some((y) => y.year === cur + 1)) series.push({ points: pick(cur + 1), cls: "s2", label: `${cur + 1} annoncé`, fmt: f.int });
-    p.el.querySelector(".legend")?.remove();
-    p.el.append(h(`<div class="legend"><span><i class="sw a1"></i>${cur}</span><span><i class="sw a2"></i>${cur - 1}</span><span><i class="sw a3"></i>moyenne ${span}</span><span><i class="sw band"></i>plage ${span}</span>${series.length > 3 ? `<span><i class="sw line2"></i>${cur + 1}, annoncé</span>` : ""}</div>`));
+    const mean = doys.map((d) => [x(d), byDoy.get(d).reduce((m, n) => m + n, 0) / byDoy.get(d).length]);
+    const span = past.length ? `${past[0].year}–${past.at(-1).year}` : "";
+    const line = (y, label = String(y)) => ({ points: pick(y), cls: y === cur ? "s1 thick" : "s1", color: yearColor(y, cur), dash: y > cur, label, fmt: f.int });
+    const shown = years.map((y) => y.year).filter((y) => y <= cur || (what === "available" && y === cur + 1));
+    // Dessin : moyenne, années passées, puis année en cours au-dessus.
+    const series = [{ points: mean, cls: "a3", label: `moy. ${span}`, fmt: f.int, swatch: '<i class="sw a3"></i>' }]
+      .concat(shown.filter((y) => y !== cur).map((y) => line(y, y > cur ? `${y} annoncé` : undefined)), [line(cur)]);
     p.body.innerHTML = '<div class="pb chart"></div>';
     timeChart(p.body.firstChild, {
-      x0: REF, x1: REF + 366 * DAY, yMax: 70000, height: 220, band: { points: band }, series,
+      x0: REF, x1: REF + 366 * DAY, yMax: 70000, height: 240, band: { points: band }, series,
+      panel: p, param: "annee_masque", hide: past.map((y) => String(y.year)), delta: String(cur),
+      legendExtra: `<span><i class="sw band"></i>plage ${span}</span>`,
       readout: p.readout, tFmt: f.day, ariaLabel: "Disponibilité ou production nucléaire par année",
     });
   }, { signal });
@@ -273,18 +272,18 @@ function renderCumulative(p, res, signal) {
     const base = f.parisMidnight(`${c.year}-01-01`);
     const years = r.data.filter((y) => y.days.some((d) => d[4] != null));
     const first = years[0].year;
-    const series = years.map((y, i) => ({
+    const series = years.map((y) => ({
       label: String(y.year),
-      color: y.year === c.year ? "var(--color-ink)" : `color-mix(in oklch, var(--ord-hi) ${Math.round((100 * i) / Math.max(1, years.length - 2))}%, var(--ord-lo))`,
+      color: yearColor(y.year, c.year),
       cls: y.year === c.year ? "s1 thick" : "s1",
       fmt: f.dec1,
       points: y.days.filter((d) => d[4] != null).map((d) => [base + (d[0] - 1) * DAY, d[4]]),
     }));
     p.note.textContent = `TWh cumulés depuis le 1er janvier, ${first}–${c.year}, données RTE`;
-    p.el.append(h(`<div class="legend"><span><i class="sw ln" style="--c: var(--color-ink)"></i>${c.year}</span><span><i class="sw" style="background: linear-gradient(90deg, var(--ord-lo), var(--ord-hi))"></i>${first} à ${c.year - 1}, du plus ancien (atténué) au plus récent</span></div>`));
     p.body.innerHTML = '<div class="pb chart"></div>';
     timeChart(p.body.firstChild, {
-      x0: base, x1: base + 366 * DAY, height: 260, yFmt: f.int, series, readout: p.readout, tFmt: f.day,
+      x0: base, x1: base + 366 * DAY, height: 300, yFmt: f.int, series, readout: p.readout, tFmt: f.day,
+      panel: p, param: "cumul_masque", delta: String(c.year),
       idle: `${c.year} au ${f.day(base + (c.last[0] - 1) * DAY)} <b>${f.dec1(c.last[4])} TWh</b>${c.ref ? ` ; ${c.year - 1} à la même date <b>${f.dec1(c.ref[4])} TWh</b>` : ""}`,
       ariaLabel: "Production nucléaire cumulée depuis le 1er janvier, par année",
     });
@@ -339,14 +338,10 @@ function renderVintages(p, signal) {
       get("nuclear/production", { from: new Date(x0).toISOString(), to: new Date(Math.min(now, x1)).toISOString() }, signal),
     ]), ([avail, prod]) => {
       const label = (s, i) => (i ? `annoncé le ${f.date(dates.length ? Date.parse(s.as_of) - DAY : Date.parse(s.as_of))}` : "annoncé aujourd’hui");
-      const series = avail.data.map((s, i) => ({ points: s.points.map(([a, v]) => [t(a), v]), step: true, cls: cls[i], label: label(s, i), fmt: f.int }));
-      series.unshift({ points: prod.data.map(([a, v]) => [t(a), v]), cls: "parea", label: "produit", fmt: f.int });
-      p.el.querySelector(".legend")?.remove();
-      p.el.append(h(`<div class="legend">${avail.data
-        .map((s, i) => `<span><i class="sw ${{ a1: "a1", a2: "a2", a3: "a3", s2: "line2", s3: "line3" }[cls[i]]}"></i>${label(s, i)}</span>`)
-        .join("")}<span><i class="sw parea"></i>production réalisée</span></div>`));
+      const series = avail.data.map((s, i) => ({ points: s.points.map(([a, v]) => [t(a), v]), step: true, cls: cls[i], label: label(s, i), fmt: f.int, swatch: `<i class="sw ${{ a1: "a1", a2: "a2", a3: "a3", s2: "line2", s3: "line3" }[cls[i]]}"></i>` }));
+      series.unshift({ points: prod.data.map(([a, v]) => [t(a), v]), cls: "parea", label: "produit", fmt: f.int, swatch: '<i class="sw parea"></i>' });
       p.body.innerHTML = '<div class="pb chart"></div>';
-      timeChart(p.body.firstChild, { x0, x1, now, yMax: 70000, height: 220, series, readout: p.readout, tFmt: f.date, ariaLabel: "Prévisions successives de disponibilité nucléaire" });
+      timeChart(p.body.firstChild, { x0, x1, now, yMax: 70000, height: 220, series, panel: p, readout: p.readout, tFmt: f.date, ariaLabel: "Prévisions successives de disponibilité nucléaire" });
     }, { signal });
   };
   draw();
@@ -369,7 +364,8 @@ function renderWall(p, status, signal) {
     const kinds = Object.fromEntries(st.data.units.filter((u) => u.outage?.kind).map((u) => [u.code, u.outage.kind]));
     const backs = Object.fromEntries(st.data.units.filter((u) => u.outage?.back).map((u) => [u.code, t(u.outage.back)]));
     p.body.innerHTML = '<div class="wall-wrap"></div>';
-    drawWall(p.body.firstChild, p.readout, { units, recent: rec.data, order, backs, kinds });
+    const since = Object.fromEntries(st.data.units.filter((u) => u.outage?.since).map((u) => [u.code, t(u.outage.since)]));
+    drawWall(p.body.firstChild, p.readout, { units, recent: rec.data, order, backs, since, kinds, forced: Object.fromEntries(st.data.units.map((u) => [u.code, u.outage?.forced])) });
   }, { signal, rows: 6 });
   draw();
 }

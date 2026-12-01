@@ -5,7 +5,7 @@ import { get, t } from "../../lib/api.js";
 import { timeChart } from "../../lib/chart.js";
 import * as f from "../../lib/fmt.js";
 import { choice, h, load, panel, query, setQuery } from "../../lib/ui.js";
-import { countries, csv, legendHtml, multiPick, ptLabel, PTYPES, range, toolbar } from "./common.js";
+import { countries, csv, multiPick, ptLabel, PTYPES, range, toolbar } from "./common.js";
 
 const PERIODS = [["7j", "7 j", 7], ["31j", "31 j", 31], ["1a", "1 an", 365], ["5a", "5 ans", 5 * 365], ["tout", "depuis 2015", Math.ceil((Date.now() - Date.parse("2015-01-01T00:00:00+01:00")) / 86400000)]];
 const DASHES = ["", "6 3", "1.5 3", "10 3 2 3", "14 5", "3 6"];
@@ -22,11 +22,9 @@ export function render(root, { signal }) {
   let period = PERIODS.find((p) => p[0] === q.periode) ? q.periode : "7j";
 
   const p = panel({ title: "Production par pays et par filière", note: "" });
-  const legend = h('<div class="legend"></div>');
   const pickC = h("<span></span>");
   const pickT = multiPick("Filières", PTYPES, ts, (v) => { ts = keep(ts, v); setQuery({ filieres: ts.join(",") }); draw(); }, { max: 6, min: 1 });
   p.tools.append(toolbar(pickC, pickT, choice("Période", PERIODS.map(([v, l]) => [v, l]), period, (v) => { period = v; setQuery({ periode: v }); draw(); })));
-  p.el.append(legend);
   const grid = h('<div class="grid one"></div>');
   grid.append(p.el);
   root.append(grid);
@@ -54,23 +52,22 @@ export function render(root, { signal }) {
         const k = Math.floor(i / 6) * ts.length + j; // motif : filière, puis groupe de 6 pays
         list.push({
           label: `${c} ${ptLabel(ty)}`, cls: "s1", fmt: f.int,
+          swatch: `<i class="sw ln${DASH_LEGEND[k] ? ` ${DASH_LEGEND[k] === true ? "dash" : DASH_LEGEND[k]}` : ""}" style="--c: var(--cat-${(i % 6) + 1})"></i>`,
           color: `var(--cat-${(i % 6) + 1})${DASHES[k] ? `; stroke-dasharray: ${DASHES[k]}` : ""}`,
-          legendColor: `var(--cat-${(i % 6) + 1})`, dash: DASH_LEGEND[k],
           points: pts.map(([a, v]) => [t(a), v]),
         });
       }));
       if (!list.length) {
-        legend.innerHTML = "";
+        p.el.querySelector(".legend")?.remove();
         p.body.innerHTML = '<div class="state-msg"><b>Aucune production publiée pour cette sélection.</b><span>Toutes les filières n’existent pas dans tous les pays.</span></div>';
         return;
       }
       const all = list.flatMap((s) => s.points);
       const max = f.extent(all.map((x) => x[1]))[1];
       const big = max >= 5000;
-      legend.innerHTML = legendHtml(list.map((s) => ({ label: s.label, color: s.legendColor, dash: s.dash })));
       stop = timeChart(p.body, {
         x0: f.extent(all.map((x) => x[0]))[0], x1: f.extent(all.map((x) => x[0]))[1], height: 300,
-        yFmt: big ? (v) => f.int(v / 1000) : f.int, series: list, readout: p.readout,
+        yFmt: big ? (v) => f.int(v / 1000) : f.int, series: list, panel: p, readout: p.readout,
         tFmt: step === "day" ? f.date : f.dateTime,
         idle: `Survoler pour lire chaque série. Axe en ${big ? "GW" : "MW"}.`,
         ariaLabel: "Production par pays et par filière",

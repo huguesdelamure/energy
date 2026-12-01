@@ -404,11 +404,9 @@ function productionPanel(slot, signal, on) {
         const i = picked.indexOf(c);
         return { color: `var(--cat-${(i % 6) + 1})`, dash: MOTIFS[Math.floor(i / 6) * 3 + TYPES.findIndex(([k]) => k === ty)] ?? "" };
       };
-      const series = names.map((m) => ({ label: label(m), color: style(m).color, cls: `s1${style(m).dash}`, points: r.data.series[m].map(([a, v]) => [t(a), v]) }));
-      p.el.querySelector(".legend")?.remove();
-      p.el.append(h(`<div class="legend">${names.map((m, i) => `<span><i class="sw line${style(m).dash}" style="background: ${series[i].color}"></i>${f.esc(series[i].label)}</span>`).join("")}</div>`));
+      const series = names.map((m) => ({ label: label(m), color: style(m).color, swatch: `<i class="sw line${style(m).dash}" style="background: ${style(m).color}"></i>`, cls: `s1${style(m).dash}`, points: r.data.series[m].map(([a, v]) => [t(a), v]) }));
       stop = timeChart(p.body, {
-        x0: from.getTime(), x1: to.getTime(), height: 220, series, now: mark, readout: p.readout,
+        x0: from.getTime(), x1: to.getTime(), height: 220, series, panel: p, now: mark, readout: p.readout,
         idle: "Le trait vertical marque l’heure affichée sur la carte ; axe en GW, lecture en MW.", ariaLabel: "Production par pays et filière",
       });
     }

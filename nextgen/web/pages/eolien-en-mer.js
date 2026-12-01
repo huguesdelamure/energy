@@ -1,7 +1,7 @@
 // Éolien en mer : production horaire par parc, parc empilé dans le temps, facteur de charge mensuel, cumul annuel,
 // indisponibilités REMIT.
 import { get, t } from "../lib/api.js";
-import { timeChart } from "../lib/chart.js";
+import { timeChart, yearColor } from "../lib/chart.js";
 import * as f from "../lib/fmt.js";
 import { heatLegend, heatmap } from "../lib/heatmap.js";
 import { drawWall, renderOutages, siteName, stopper } from "../lib/sitewall.js";
@@ -186,18 +186,17 @@ function renderYearly(p, history, signal, st) {
     const cur = keys.at(-1);
     const base = f.parisMidnight(`${cur}-01-01`);
     const fmt = (v) => `${f.dec1(v / 1000)} TWh`;
-    const series = keys.map((y, i) => ({
+    const series = keys.map((y) => ({
       label: y, fmt, cls: y === cur ? "s1 thick" : "s1",
-      color: y === cur ? "var(--color-ink)" : `color-mix(in oklch, var(--ord-hi) ${Math.round((100 * i) / Math.max(1, keys.length - 2))}%, var(--ord-lo))`,
+      color: yearColor(y, cur),
       points: ys[y].map(([d, v]) => [base + (d - 1) * DAY, v]),
     }));
     p.note.textContent = `TWh cumulés depuis le 1er janvier, ${keys[0]} à ${cur}`;
     p.body.innerHTML = '<div class="pb chart"></div>';
     st.add(timeChart(p.body.firstChild, {
       x0: base, x1: base + 366 * DAY, height: 240, yFmt: (v) => f.dec1(v / 1000), series, readout: p.readout, tFmt: f.day,
+      panel: p, param: "cumul_masque", delta: cur,
       idle: `${cur} au ${f.day(series.at(-1).points.at(-1)[0])} <b>${fmt(ys[cur].at(-1)[1])}</b>`, ariaLabel: "Production éolienne en mer cumulée par année",
     }));
-    p.el.querySelector(".legend")?.remove();
-    p.el.append(h(`<div class="legend">${series.map((s) => `<span><i class="sw ln" style="--c: ${s.color}"></i>${s.label}</span>`).join("")}</div>`));
   }, { signal });
 }

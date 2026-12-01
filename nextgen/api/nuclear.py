@@ -107,6 +107,20 @@ class Timeline:
         return None
 
 
+def since_at(unit: dict, segs: list[dict], t: datetime) -> datetime | None:
+    """Début de l'arrêt (ou de la baisse) en cours à t : messages qui s'enchaînent, à une heure près."""
+    avail = min((s["available"] for s in segs if s["s"] <= t < s["e"]), default=unit["capacity"])
+    if avail >= unit["capacity"] - 1:
+        return None
+    limit = 0 if avail <= 0 else unit["capacity"] - 1
+    start = t
+    for s in sorted((s for s in segs if s["s"] <= t and s["available"] <= limit), key=lambda s: s["e"], reverse=True):
+        if s["e"] < start - timedelta(hours=1):
+            break
+        start = min(start, s["s"])
+    return start
+
+
 def is_forced(seg: dict | None) -> bool:
     return bool(seg) and seg["type"] != "PLANNED"
 
@@ -153,8 +167,12 @@ def status(params: dict):
     all_units = units()
     active = [u for u in all_units if not u["in_service_until"] or u["in_service_until"] > w0]
     segs: dict[str, list] = {}
-    for s in query("SELECT * FROM api.nuclear_segments(%s, %s, %s)", (w0, w1, as_of or now)):
-        segs.setdefault(s["eic"], []).append(s)
+    # 500 jours de plus pour le début des arrêts en cours ; la matrice et les totaux ne lisent que la fenêtre.
+    older: dict[str, list] = {}
+    for s in query("SELECT * FROM api.nuclear_segments(%s, %s, %s)", (w0 - timedelta(days=500), w1, as_of or now)):
+        older.setdefault(s["eic"], []).append(s)
+        if s["e"] > w0:
+            segs.setdefault(s["eic"], []).append(s)
     last = query("SELECT api.nuclear_last_hour() AS t")[0]["t"]
     gen = {r["eic"]: r["mw"] for r in query("SELECT * FROM api.nuclear_generation_at(%s)", (last,))} if last else {}
 
@@ -176,7 +194,7 @@ def status(params: dict):
             "outage": None if state == "on" else {
                 "type": seg["type"] if seg else None, "forced": is_forced(seg),
                 "reason": seg["reason"] if seg else None, "remarks": seg["remarks"] if seg else None,
-                "back": tl.back_at(now), "identifier": seg["identifier"] if seg else None,
+                "since": since_at(u, older.get(u["eic"], []), now), "back": tl.back_at(now), "identifier": seg["identifier"] if seg else None,
                 **(kinds.get(seg["identifier"], {}) if seg and avail <= 0 else {}),
             },
             "steps": [[a, b, v, is_forced(sg)] for a, b, v, sg in steps if v < u["capacity"] - 1],

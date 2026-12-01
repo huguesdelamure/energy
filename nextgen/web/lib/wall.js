@@ -37,11 +37,14 @@ function path(values, n, pn) {
   return d;
 }
 
+// Couleur de la carte : rouge sous 1 MW, orange sous 90 % de la PN.
+const level = (mw, pn) => (mw == null ? "" : mw < 1 ? "stop" : mw < 0.9 * pn ? "low" : "");
+
 /**
  * units : tranches de nuclear/status (steps en millisecondes) ; recent : réponse de nuclear/recent.
  * order : "nom" | "production". Le palier est indiqué par la couleur et l'étiquette de chaque tranche.
  */
-export function wall(container, readout, { units, recent, order = "nom", backs = {}, kinds = {} }) {
+export function wall(container, readout, { units, recent, order = "nom", backs = {}, since = {}, kinds = {}, forced = {} }) {
   const t0 = t(recent.from), t1 = t(recent.last);
   const n = Math.round((t1 - t0) / HOUR) + 1;
   const times = Array.from({ length: n }, (_, i) => t0 + i * HOUR);
@@ -80,9 +83,14 @@ export function wall(container, readout, { units, recent, order = "nom", backs =
     for (const c of cells) {
       const u = c.u;
       const back = backs[u.code];
-      const flag = u.state === "off" ? `${kinds[u.code] ? f.OUTAGE_KINDS[kinds[u.code]] : "arrêt"}${back ? `<br>retour ${f.day(back)}` : ""}` : u.state === "reduced" ? `réduite à ${f.int(u.available)}${back ? `, ${f.day(back)}` : ""}` : "";
+      const isForced = forced[u.code];
+      const what = u.state === "off" ? (isForced ? "arrêt fortuit" : f.OUTAGE_KINDS[kinds[u.code]] ?? "arrêt")
+        : u.state === "reduced" ? (isForced ? `baisse fortuite, ${f.int(u.available)} MW` : `réduite à ${f.int(u.available)} MW`) : "";
+      const from = since[u.code];
+      const when = from && back ? `du ${f.dayYear(from)} au ${f.dayYear(back)}` : from ? `depuis le ${f.dayYear(from)}` : back ? `retour ${f.dayYear(back)}` : "";
+      const flag = what && `${what}<br>${when}`;
       c.key = u.code;
-      html += `<a class="cell${(c.last ?? 0) <= 20 ? " off" : ""}" href="/nucleaire/${f.esc(u.code)}" data-k="${f.esc(u.code)}" title="${f.esc(f.unitName(u.name))}, palier ${f.esc(u.palier ?? "?")}" style="--pc:${pvar(u.palier)}">
+      html += `<a class="cell ${level(c.last, u.capacity)}" href="/nucleaire/${f.esc(u.code)}" data-k="${f.esc(u.code)}" title="${f.esc(f.unitName(u.name))}, palier ${f.esc(u.palier ?? "?")}" style="--pc:${pvar(u.palier)}">
   <div class="ch"><b>${f.esc(u.code)}</b><span class="tag">${f.esc(u.palier ?? "")}</span><span class="pn">PN ${f.int(u.capacity)}</span></div>
   <div class="cv"><span class="mw">${c.last == null ? "–" : f.int(c.last)}</span><span class="un">MW</span><span class="pct">${c.last == null ? "" : `${f.int((100 * c.last) / u.capacity)} %`}</span></div>
   <div class="flag two">${flag || "&nbsp;"}</div>
@@ -121,7 +129,9 @@ export function wall(container, readout, { units, recent, order = "nom", backs =
       const v = i == null ? c.last : c.vals[idx];
       c.mw.textContent = v == null ? "–" : f.int(v);
       c.pct.textContent = v == null ? "" : `${Math.round((100 * v) / c.u.capacity)} %`;
-      c.el.classList.toggle("off", (v ?? 0) <= 20);
+      const lv = level(v, c.u.capacity);
+      c.el.classList.toggle("stop", lv === "stop");
+      c.el.classList.toggle("low", lv === "low");
       if (i == null) c.cur.setAttribute("visibility", "hidden");
       else { c.cur.setAttribute("x1", x); c.cur.setAttribute("x2", x); c.cur.setAttribute("visibility", "visible"); }
       fleet += v ?? 0;

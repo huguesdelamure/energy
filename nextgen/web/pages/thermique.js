@@ -1,7 +1,7 @@
 // Thermique : centrales gaz, charbon, fioul et biomasse (production horaire par site), parc face au
 // prix, cumul annuel par combustible, indisponibilités REMIT.
 import { get, t } from "../lib/api.js";
-import { timeChart } from "../lib/chart.js";
+import { timeChart, yearColor } from "../lib/chart.js";
 import * as f from "../lib/fmt.js";
 import { drawWall, renderOutages, siteName, stopper } from "../lib/sitewall.js";
 import { choice, empty, freeRange, h, kpis, load, panel, query, setQuery } from "../lib/ui.js";
@@ -194,11 +194,11 @@ function renderFleet(p, signal, st) {
       const li = m - 1;
       const idle = `Dernier pas <b>${tFmt(times[li])}</b> ${FLEET_KEYS.map(([k, l]) => `${f.esc(l)} <b>${col(k)[li] == null ? "–" : mw(col(k)[li])}</b>`).join(" ")} total <b>${mw(total[li])}</b> prix <b>${price[li] == null ? "–" : eur(price[li])}</b> ; survoler pour lire`;
       st.add(timeChart(p.body.querySelector('[data-c="prod"]'), {
-        x0, x1, yMax: Math.max(1, tMax) * 1.05, height: 220, yFmt: f.int,
+        plain: true, x0, x1, yMax: Math.max(1, tMax) * 1.05, height: 220, yFmt: f.int,
         series: prodSeries, readout: p.readout, tFmt, idle, ariaLabel: "Production thermique empilée par combustible",
       }));
       st.add(timeChart(p.body.querySelector('[data-c="price"]'), {
-        x0, x1, yMin: Math.min(0, pLo) * 1.05, yMax: Math.max(1, pHi) * 1.05, height: 120, yFmt: f.int, refs: pLo < 0 ? [{ v: 0 }] : [],
+        plain: true, x0, x1, yMin: Math.min(0, pLo) * 1.05, yMax: Math.max(1, pHi) * 1.05, height: 120, yFmt: f.int, refs: pLo < 0 ? [{ v: 0 }] : [],
         series: priceSeries, readout: p.readout, tFmt, idle, ariaLabel: "Prix day-ahead en France",
       }));
     }, { signal });
@@ -221,14 +221,13 @@ function renderYearly(p, yearly, signal, st) {
     if (col < 0 || !keys.length) { p.el.querySelector(".legend")?.remove(); return empty(p.body, "Cumul annuel pas encore calculé."); }
     const cur = keys.at(-1);
     const base = f.parisMidnight(`${cur}-01-01`);
-    const n = keys.length;
     // Unité selon l'ordre de grandeur : le fioul et le charbon récents restent sous 1 TWh par an.
     const [, max] = f.extent(keys.flatMap((y) => d.years[y].map((x) => x[col])), 0, 0);
     const twh = max >= 10000;
     const fmt = twh ? (v) => `${f.dec1(v / 1000)} TWh` : (v) => `${f.int(v)} GWh`;
-    const series = keys.map((y, i) => ({
+    const series = keys.map((y) => ({
       label: y,
-      color: y === cur ? "var(--color-ink)" : `color-mix(in oklch, var(--ord-hi) ${Math.round((100 * i) / Math.max(1, n - 2))}%, var(--ord-lo))`,
+      color: yearColor(y, cur),
       cls: y === cur ? "s1 thick" : "s1",
       fmt,
       points: d.years[y].filter((x) => x[col] != null).map((x) => [base + (x[0] - 1) * DAY, x[col]]),
@@ -239,11 +238,10 @@ function renderYearly(p, yearly, signal, st) {
     const prevAt = d.years[String(+cur - 1)]?.find((x) => x[0] === lastDoy)?.[col];
     const label = YTYPES.find(([k]) => k === what)[1];
     p.note.textContent = `${twh ? "TWh" : "GWh"} cumulés depuis le 1er janvier, ${label}, ${keys[0]}–${cur}`;
-    p.el.querySelector(".legend")?.remove();
-    p.el.append(h(`<div class="legend"><span><i class="sw ln" style="--c: var(--color-ink)"></i>${cur}</span><span><i class="sw" style="background: linear-gradient(90deg, var(--ord-lo), var(--ord-hi))"></i>${keys[0]} à ${+cur - 1}, du plus ancien (atténué) au plus récent</span></div>`));
     p.body.innerHTML = '<div class="pb chart"></div>';
     st.add(timeChart(p.body.firstChild, {
       x0: base, x1: base + 366 * DAY, height: 240, yFmt: twh ? (v) => f.int(v / 1000) : f.int, series, readout: p.readout, tFmt: f.day,
+      panel: p, param: "cumul_masque", delta: cur,
       idle: curS ? `${cur} au ${f.day(curS.points.at(-1)[0])} <b>${fmt(curS.points.at(-1)[1])}</b>${prevAt != null ? ` ; ${+cur - 1} à la même date <b>${fmt(prevAt)}</b>` : ""}` : "&nbsp;",
       ariaLabel: "Production thermique cumulée depuis le 1er janvier, par année",
     }));

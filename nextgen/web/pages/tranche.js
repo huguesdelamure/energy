@@ -66,10 +66,13 @@ export async function render(app, { args: [code], signal }) {
       const offDays = r.meta.step === "day" ? past.filter((p) => p[3] < 20).length : Math.round(past.filter((p) => p[1] < 20).length / 24);
       const avNow = av.length ? av.filter(([a]) => a <= now).at(-1)?.[1] ?? u.capacity : u.capacity;
       const back = av.find(([a, v]) => a > now && v >= u.capacity - 1 && avNow < u.capacity - 1);
+      // Début de la baisse ou de l'arrêt en cours, s'il est dans la période affichée.
+      const full = av.findLastIndex(([a, v]) => a <= now && v >= u.capacity - 1);
+      const start = avNow < u.capacity - 1 && full >= 0 ? av[full + 1]?.[0] : null;
       kpiSlot.replaceChildren(kpis([
         { label: "PN", value: f.int(u.capacity), unit: "MW", sub: `palier ${u.palier ?? "?"}` },
         { label: "Disponible", value: f.int(avNow), unit: "MW", sub: avNow >= u.capacity - 1 ? "pleine puissance" : avNow > 0 ? "puissance réduite" : "à l’arrêt", hot: avNow < u.capacity - 1 },
-        { label: "Retour annoncé", value: back ? f.day(back[0]) : "–", sub: back ? `dans ${f.days(back[0] - now)}` : avNow < u.capacity - 1 ? "non publié" : "en service" },
+        { label: "Retour annoncé", value: back ? f.dayYear(back[0]) : "–", sub: back ? `dans ${f.days(back[0] - now)}${start ? `, ${avNow > 0 ? "baisse" : "arrêt"} depuis le ${f.dayYear(start)}` : ""}` : avNow < u.capacity - 1 ? "non publié" : "en service" },
         { label: "Kp sur la période", value: f.pct(mean != null ? mean / u.capacity : null), unit: "%", sub: `moyenne ${f.int(mean)} MW` },
         { label: "Jours sans production", value: f.int(offDays), unit: "j", sub: "sous 20 MW" },
       ]));

@@ -1,10 +1,10 @@
 // Vue « Cumul annuel » (Grafana : Cumulative yearly production) : production cumulée depuis le 1er janvier et heures
 // équivalent pleine puissance, une courbe par année superposée sur l'année en cours ; table des capacités A68.
 import { get, t } from "../../lib/api.js";
-import { timeChart } from "../../lib/chart.js";
+import { timeChart, yearColor } from "../../lib/chart.js";
 import * as f from "../../lib/fmt.js";
 import { h, load, panel, query, setQuery } from "../../lib/ui.js";
-import { countries, csv, multiPick, ordColor, ptLabel, PTYPES, toolbar } from "./common.js";
+import { countries, csv, multiPick, ptLabel, PTYPES, toolbar } from "./common.js";
 
 export function render(root, { signal }) {
   const q = query();
@@ -40,19 +40,18 @@ export function render(root, { signal }) {
     const chart = (pnl, col, unit, fmt) => load(pnl.body, () => req, (r) => {
       const entries = Object.entries(r.data.series).filter(([, pts]) => pts.length);
       if (!entries.length) { pnl.body.innerHTML = '<div class="state-msg"><b>Aucune donnée pour cette sélection.</b></div>'; return; }
-      const n = entries.length;
       if (col === 2) {
         const none = entries.filter(([, pts]) => pts.every((p) => p[2] == null)).map(([y]) => y);
         pnl.note.textContent = `production cumulée / capacité installée de l’année${none.length ? ` ; sans capacité publiée : ${none.join(", ")}` : ""}`;
       }
-      const series = entries.map(([y, pts], i) => ({
-        label: y, cls: y === String(thisYear) ? "s1 thick" : "s1", color: ordColor(i, n), fmt: (v) => `${fmt(v)} ${unit}`,
+      const series = entries.map(([y, pts]) => ({
+        label: y, cls: y === String(thisYear) ? "s1 thick" : "s1", color: yearColor(y, thisYear), fmt: (v) => `${fmt(v)} ${unit}`,
         points: pts.map((p) => [t(p[0]), p[col]]),
-      }));
+      })).filter((s) => s.points.some((p) => p[1] != null));
       const max = f.extent(series.flatMap((s) => s.points.map((p) => p[1] ?? 0)))[1];
       const yf = max < 10 ? f.dec1 : f.int;
       stops.push(timeChart(pnl.body, {
-        x0, x1, height: 260, yFmt: yf, series, readout: pnl.readout, tFmt: f.day,
+        x0, x1, height: 280, yFmt: yf, series, panel: pnl, param: col === 1 ? "cumul_masque" : "heures_masque", delta: String(thisYear), readout: pnl.readout, tFmt: f.day,
         idle: entries.map(([y, pts]) => `${y} <b>${yf(pts.at(-1)[col])}</b>`).join(" "),
         ariaLabel: pnl.el.querySelector("h2").textContent,
       }));

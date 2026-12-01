@@ -250,11 +250,12 @@ function renderEntsoe(app, q, signal) {
         x0, x1, height: 260, yFmt: f.int,
         series: list.map(({ s, i }) => {
           const st = styleOf(i);
-          return { label: s.name, color: `${st.color}${st.motif ? `; stroke-dasharray: ${DASHARRAY[st.motif]}` : ""}`, cls: "s1", points: s.points.map(([a, v]) => [t(a), v]), fmt: (v) => `${f.int(v)} MW` };
+          return { label: s.name, swatch: `<i class="sw ln${st.motif ? ` ${st.motif}` : ""}" style="--c: ${st.color}; background: ${st.color}; height: 3px"></i>`, color: `${st.color}${st.motif ? `; stroke-dasharray: ${DASHARRAY[st.motif]}` : ""}`, cls: "s1", points: s.points.map(([a, v]) => [t(a), v]), fmt: (v) => `${f.int(v)} MW` };
         }),
-        readout: prod.readout, ariaLabel: "Production par unité ENTSO-E",
+        panel: prod, readout: prod.readout,
+        legendExtra: list.map(({ s }) => `<span>${f.esc(s.name)} : moy. ${f.int(s.mean)}, min ${f.int(s.min)}, max ${f.int(s.max)} MW</span>`).join(""),
+        ariaLabel: "Production par unité ENTSO-E",
       });
-      prod.el.append(h(`<div class="legend">${list.map(({ s, i }) => { const st = styleOf(i); return `<span><i class="sw ln${st.motif ? ` ${st.motif}` : ""}" style="--c: ${st.color}; background: ${st.color}; height: 3px"></i>${f.esc(s.name)} : moy. ${f.int(s.mean)}, min ${f.int(s.min)}, max ${f.int(s.max)} MW</span>`; }).join("")}</div>`));
       return;
     }
     // Cumul : moyennes horaires par unité (pas publiés différents, 15 à 60 min), puis empilement dans l'ordre de

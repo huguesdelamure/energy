@@ -1,7 +1,7 @@
 // Hydraulique : grands aménagements (production horaire par site), carte des installations, STEP et prix,
 // hydraulicité (cumul annuel), réservoirs, indisponibilités REMIT.
 import { get, t } from "../lib/api.js";
-import { timeChart } from "../lib/chart.js";
+import { timeChart, yearColor } from "../lib/chart.js";
 import { heatmap } from "../lib/heatmap.js";
 import { STATIC } from "../lib/map-raster.js";
 import { countriesLayer, HitGrid, mapView, prepareCountries, rgba, token } from "../lib/map.js";
@@ -549,11 +549,11 @@ function renderStep(p, signal, st) {
       while (li > 0 && gen[li] == null && cons[li] == null) li--;
       const idle = `Dernier pas <b>${tFmt(times[li])}</b> turbinage <b>${gen[li] == null ? "–" : mw(gen[li])}</b> pompage <b>${cons[li] == null ? "–" : mw(cons[li])}</b> prix <b>${price[li] == null ? "–" : eur(price[li])}</b> ; survoler pour lire`;
       st.add(timeChart(p.body.querySelector('[data-c="flow"]'), {
-        x0, x1, yMin: -Math.max(1, cMax) * 1.05, yMax: Math.max(1, gMax) * 1.05, height: 200, yFmt: f.int, refs: [{ v: 0 }],
+        plain: true, x0, x1, yMin: -Math.max(1, cMax) * 1.05, yMax: Math.max(1, gMax) * 1.05, height: 200, yFmt: f.int, refs: [{ v: 0 }],
         series: flowSeries, readout: p.readout, tFmt, idle, ariaLabel: "Turbinage et pompage des STEP",
       }));
       st.add(timeChart(p.body.querySelector('[data-c="price"]'), {
-        x0, x1, yMin: Math.min(0, pLo) * 1.05, yMax: Math.max(1, pHi) * 1.05, height: 120, yFmt: f.int, refs: pLo < 0 ? [{ v: 0 }] : [],
+        plain: true, x0, x1, yMin: Math.min(0, pLo) * 1.05, yMax: Math.max(1, pHi) * 1.05, height: 120, yFmt: f.int, refs: pLo < 0 ? [{ v: 0 }] : [],
         series: priceSeries, readout: p.readout, tFmt, idle, ariaLabel: "Prix day-ahead en France",
       }));
       const sub = p.body.querySelector('[data-c="hsub"]'), heat = p.body.querySelector('[data-c="heat"]');
@@ -605,11 +605,10 @@ function renderYearly(p, yearly, signal, st) {
     if (col < 0 || !keys.length) return empty(p.body, "Cumul annuel pas encore calculé.");
     const cur = keys.at(-1);
     const base = f.parisMidnight(`${cur}-01-01`);
-    const n = keys.length;
     const twh = (v) => f.dec1(v / 1000);
-    const series = keys.map((y, i) => ({
+    const series = keys.map((y) => ({
       label: y,
-      color: y === cur ? "var(--color-ink)" : `color-mix(in oklch, var(--ord-hi) ${Math.round((100 * i) / Math.max(1, n - 2))}%, var(--ord-lo))`,
+      color: yearColor(y, cur),
       cls: y === cur ? "s1 thick" : "s1",
       fmt: twh,
       points: d.years[y].filter((x) => x[col] != null).map((x) => [base + (x[0] - 1) * DAY, x[col]]),
@@ -620,11 +619,10 @@ function renderYearly(p, yearly, signal, st) {
     const prevAt = d.years[String(+cur - 1)]?.find((x) => x[0] === lastDoy)?.[col];
     const label = YTYPES.find(([k]) => k === what)[1];
     p.note.textContent = `TWh cumulés depuis le 1er janvier, ${label}, ${keys[0]}–${cur}`;
-    p.el.querySelector(".legend")?.remove();
-    p.el.append(h(`<div class="legend"><span><i class="sw ln" style="--c: var(--color-ink)"></i>${cur}</span><span><i class="sw" style="background: linear-gradient(90deg, var(--ord-lo), var(--ord-hi))"></i>${keys[0]} à ${+cur - 1}, du plus ancien (atténué) au plus récent</span></div>`));
     p.body.innerHTML = '<div class="pb chart"></div>';
     st.add(timeChart(p.body.firstChild, {
       x0: base, x1: base + 366 * DAY, height: 240, yFmt: (v) => f.int(v / 1000), series, readout: p.readout, tFmt: f.day,
+      panel: p, param: "hydraulicite_masque", delta: cur,
       idle: curS ? `${cur} au ${f.day(curS.points.at(-1)[0])} <b>${twh(curS.points.at(-1)[1])} TWh</b>${prevAt != null ? ` ; ${+cur - 1} à la même date <b>${twh(prevAt)} TWh</b>` : ""}` : "&nbsp;",
       ariaLabel: "Production hydraulique cumulée depuis le 1er janvier, par année",
     }));
@@ -668,17 +666,17 @@ function renderReservoirs(p, resFR, signal, st) {
     const years = s.complete_years ?? [];
     const span = years.length > 1 ? `${years[0]}–${years.at(-1)}` : String(years[0] ?? "");
     const series = [];
-    if (stats.length) series.push({ points: stats.map(([w, , m]) => [x(w), m]), cls: "a3", label: `moy. ${span}`, fmt: gwh });
-    if (prev) series.push({ points: s.years[prev].map(([w, v]) => [x(w), v]), cls: "s2", label: prev, fmt: gwh });
-    series.push({ points: s.years[cur].map(([w, v]) => [x(w), v]), cls: "s1 thick", label: cur, fmt: gwh });
+    if (stats.length) series.push({ points: stats.map(([w, , m]) => [x(w), m]), cls: "a3", label: `moy. ${span}`, fmt: gwh, swatch: '<i class="sw a3"></i>' });
+    for (const y of [...keys.filter((k) => k !== cur), cur])
+      series.push({ points: s.years[y].map(([w, v]) => [x(w), v]), cls: y === cur ? "s1 thick" : "s1", color: yearColor(y, cur), label: y, fmt: gwh });
     const last = s.years[cur].at(-1);
     p.note.textContent = `${name}, GWh stockés, semaines ISO${r.meta?.collected === false ? ", collecte en cours" : ""}`;
-    p.el.querySelector(".legend")?.remove();
-    p.el.append(h(`<div class="legend"><span><i class="sw line"></i>${cur}</span>${prev ? `<span><i class="sw line2"></i>${prev}</span>` : ""}${stats.length ? `<span><i class="sw a3"></i>moyenne ${span}</span><span><i class="sw band"></i>plage min–max ${span}</span>` : "<span>moyenne et plage : pas encore d’année complète</span>"}</div>`));
     p.body.innerHTML = '<div class="pb chart"></div>';
     st.add(timeChart(p.body.firstChild, {
       x0: base, x1: base + 366 * DAY, height: 240, yFmt: (v) => f.int(v / 1000), series,
       band: stats.length ? { points: stats.map(([w, lo, , hi]) => [x(w), lo, hi]) } : null,
+      panel: p, param: "reservoirs_masque", hide: keys.filter((k) => k !== cur && k !== prev), delta: cur,
+      legendExtra: stats.length ? `<span><i class="sw band"></i>plage min–max ${span}</span>` : "<span>moyenne et plage : pas encore d’année complète</span>",
       readout: p.readout, tFmt: (tt) => `semaine ${Math.floor((tt - base) / (7 * DAY)) + 1}`,
       idle: `${cur}, semaine ${last[0]} <b>${gwh(last[1])}</b>`,
       ariaLabel: "Stock des réservoirs hydrauliques par semaine",

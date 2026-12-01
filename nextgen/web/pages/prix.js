@@ -2,7 +2,7 @@
 // toutes les zones au dernier jour. Couvre les dashboards Grafana « Euro Day Ahead Prices », « Cumulative negative
 // spot hours » et « Capture price and rate in day ahead market ».
 import { get, t } from "../lib/api.js";
-import { svgEl, timeChart } from "../lib/chart.js";
+import { svgEl, timeChart, yearColor } from "../lib/chart.js";
 import * as f from "../lib/fmt.js";
 import { countriesOf, europe, point } from "../lib/geo.js";
 import { heatmap } from "../lib/heatmap.js";
@@ -183,7 +183,7 @@ export async function render(app, { signal }) {
       const [x0, xLast] = f.extent(pts.map((p) => p[0]));
       const x1 = xLast + (step === "day" ? DAY : 15 * 60000);
       stopPrices = timeChart(pr.body, {
-        x0, x1, yMin: lo < 0 ? lo * 1.05 : 0, yMax: hi * 1.05, height: 280, yFmt: f.int, series,
+        x0, x1, yMin: lo < 0 ? lo * 1.05 : 0, yMax: hi * 1.05, height: 280, yFmt: f.int, series, panel: pr,
         refs: lo < 0 ? [{ v: 0 }] : [], now: Date.now(), readout: pr.readout,
         tFmt: step === "day" ? f.date : f.dateTime,
         idle: "Survoler pour lire les prix de chaque zone ; le trait vertical marque l’heure actuelle, au-delà les prix de demain.",
@@ -360,14 +360,14 @@ export async function render(app, { signal }) {
       const slotOf = Object.fromEntries(zs.map(([z, k]) => [z, k]));
       const series = ser.map((s, i) => ({
         label: negMode === "zones" ? s.zone : String(s.year),
-        color: negMode === "zones" ? `var(--cat-${slotOf[s.zone] + 1})` : `color-mix(in oklch, var(--ord-hi) ${Math.round((100 * i) / Math.max(1, n - 1))}%, var(--ord-lo))`,
+        color: negMode === "zones" ? `var(--cat-${slotOf[s.zone] + 1})` : yearColor(s.year, ser.at(-1).year),
         cls: negMode === "annees" && i === n - 1 ? "s1 thick" : "s1",
         fmt: (v) => `${f.int(v)} h`,
         points: s.points.map(([doy, v]) => [base + (doy - 1) * DAY, v]),
       }));
       if (!series.length) { neg.body.innerHTML = '<div class="state-msg"><b>Aucun prix publié pour ces réglages.</b></div>'; return; }
       stopNeg = timeChart(neg.body, {
-        x0: base, x1: base + 366 * DAY, height: 240, yFmt: f.int, series, readout: neg.readout,
+        x0: base, x1: base + 366 * DAY, height: 240, yFmt: f.int, series, panel: neg, delta: negMode === "annees" ? series.at(-1).label : null, readout: neg.readout,
         tFmt: f.day, idle: series.map((s) => `${f.esc(s.label)} <b>${f.int(s.points.at(-1)[1])} h</b>`).join(" "),
         ariaLabel: "Heures à prix négatif cumulées",
       });

@@ -24,6 +24,7 @@
   --color-cell: oklch(30% 0.03 160);          /* tranche à pleine puissance */
   --color-reduced: oklch(62% 0.13 50);        /* puissance réduite */
   --color-off: var(--color-accent-2);         /* arrêt */
+  --color-low: oklch(74% 0.16 58); --color-stop: oklch(68% 0.2 27); /* cartes du mur nucléaire */
   --color-area: oklch(81% 0.16 82 / 0.16);
   --color-series: var(--color-accent);
   --color-series-2: oklch(76% 0.11 264);
@@ -50,6 +51,11 @@
   --palier-epr: oklch(72% 0.15 340); --palier-n4: oklch(66% 0.18 268); --palier-p4p: oklch(74% 0.12 225);
   --palier-p4: oklch(74% 0.12 180); --palier-cp2: oklch(72% 0.16 140); --palier-cp1: oklch(68% 0.17 25);
   --palier-cp0: oklch(66% 0.14 300);
+  /* Une couleur par année (cumul nucléaire), --year-1 = 2015 : teintes éloignées entre années voisines. */
+  --year-1: oklch(78% 0.13 15); --year-2: oklch(62% 0.17 165); --year-3: oklch(78% 0.13 315);
+  --year-4: oklch(62% 0.17 105); --year-5: oklch(78% 0.13 255); --year-6: oklch(62% 0.17 45);
+  --year-7: oklch(78% 0.13 195); --year-8: oklch(62% 0.17 345); --year-9: oklch(78% 0.13 135);
+  --year-10: oklch(62% 0.17 285); --year-11: oklch(78% 0.13 75); --year-12: oklch(62% 0.17 225);
   /* Ordinal (années) : une teinte, du clair (ancien) au soutenu (récent). */
   --ord-lo: oklch(40% 0.04 264); --ord-hi: oklch(78% 0.13 264);
   /* Cartes de chaleur : séquentiel une teinte (sombre = faible) ; divergent autour d'un gris neutre. */
@@ -102,6 +108,7 @@
   --color-error: oklch(52% 0.18 27); --color-success: oklch(52% 0.13 150);
 
   --color-cell: oklch(86% 0.05 160);
+  --color-low: oklch(56% 0.15 52); --color-stop: oklch(50% 0.2 27);
   --color-reduced: oklch(58% 0.14 50);
   --color-area: oklch(63% 0.15 65 / 0.18);
   --color-series-2: oklch(62% 0.12 264);
@@ -117,6 +124,10 @@
   --palier-epr: oklch(58% 0.16 340); --palier-n4: oklch(52% 0.18 268); --palier-p4p: oklch(56% 0.12 225);
   --palier-p4: oklch(56% 0.11 180); --palier-cp2: oklch(55% 0.15 140); --palier-cp1: oklch(56% 0.17 25);
   --palier-cp0: oklch(54% 0.14 300);
+  --year-1: oklch(62% 0.14 15); --year-2: oklch(46% 0.16 165); --year-3: oklch(62% 0.14 315);
+  --year-4: oklch(46% 0.16 105); --year-5: oklch(62% 0.14 255); --year-6: oklch(46% 0.16 45);
+  --year-7: oklch(62% 0.14 195); --year-8: oklch(46% 0.16 345); --year-9: oklch(62% 0.14 135);
+  --year-10: oklch(46% 0.16 285); --year-11: oklch(62% 0.14 75); --year-12: oklch(46% 0.16 225);
   /* Ordinal : de l'atténué (ancien) au soutenu (récent) ; l'atténué garde 3:1 sur le fond. */
   --ord-lo: oklch(66% 0.07 264); --ord-hi: oklch(40% 0.16 264);
   /* Séquentiel : clair = faible. */
