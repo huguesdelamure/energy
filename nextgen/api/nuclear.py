@@ -53,6 +53,12 @@ def find_unit(params: dict) -> dict:
     raise BadRequest("unit : code de tranche (CAT1) ou EIC attendu")
 
 
+def outage_kinds(as_of: datetime | None = None) -> dict[str, dict]:
+    """Type estimé (ASR, VP, VD, VC) des arrêts programmés, par identifiant REMIT : voir 350_api_nuclear_outages.sql."""
+    rows = query("SELECT * FROM api.nuclear_outage_kinds(%s)", (as_of or datetime.now(UTC),))
+    return {r["identifier"]: {"kind": r["kind"], "planned_days": r["planned_days"]} for r in rows if r["kind"]}
+
+
 class Timeline:
     """Disponibilité en escalier d'une tranche, depuis ses paliers REMIT (dernière version de chaque message).
 
@@ -152,6 +158,7 @@ def status(params: dict):
     last = query("SELECT api.nuclear_last_hour() AS t")[0]["t"]
     gen = {r["eic"]: r["mw"] for r in query("SELECT * FROM api.nuclear_generation_at(%s)", (last,))} if last else {}
 
+    kinds = outage_kinds(as_of)
     out, change_pts = [], {w0, w1}
     for u in active:
         tl = Timeline(u, segs.get(u["eic"], []))
@@ -170,6 +177,7 @@ def status(params: dict):
                 "type": seg["type"] if seg else None, "forced": is_forced(seg),
                 "reason": seg["reason"] if seg else None, "remarks": seg["remarks"] if seg else None,
                 "back": tl.back_at(now), "identifier": seg["identifier"] if seg else None,
+                **(kinds.get(seg["identifier"], {}) if seg and avail <= 0 else {}),
             },
             "steps": [[a, b, v, is_forced(sg)] for a, b, v, sg in steps if v < u["capacity"] - 1],
         })
@@ -233,6 +241,9 @@ def unit(params: dict):
     as_of = _as_of(params) or datetime.now(UTC)
     av = query("SELECT * FROM api.unit_availability(%s, %s, %s, %s)", (u["eic"], t_from, t_to, as_of))
     outages = query("SELECT * FROM api.unit_outages(%s, %s, %s)", (u["eic"], t_from, t_to))
+    kinds = outage_kinds()
+    for o in outages:
+        o.update(kinds.get(o["identifier"], {}))
     data = {
         "unit": {k: u[k] for k in ("code", "name", "site", "palier", "eic", "capacity", "in_service_from", "in_service_until")},
         "generation": [[r["time"], r["mw"], r["mw_min"], r["mw_max"]] for r in gen],
@@ -248,6 +259,7 @@ def outages(params: dict):
     t_from, t_to = param_range(params, 60, 20 * 366)
     rows = query("SELECT * FROM rte.unavailabilities_per_production_type('nuclear', %s, %s)", (t_from, t_to))
     codes = {u["name"]: u["code"] for u in units()}
+    kinds = outage_kinds()
     out = [{
         "unit": r["unit name"], "code": codes.get(r["unit name"]), "identifier": r["identifier"], "version": r["version"],
         "type": r["type"], "status": r["status"], "creation": r["creation"], "update": r["update"],
@@ -255,6 +267,7 @@ def outages(params: dict):
         "reason": r["reason"],
         # Remarques : la partie avant le séparateur « -------- » (la suite répète le texte en anglais), 400 car.
         "remarks": (r["remarks"] or "").split("--------")[0].strip()[:400] or None,
+        **kinds.get(r["identifier"], {}),
     } for r in rows]
     out.sort(key=lambda m: m["update"], reverse=True)
     return out, {"from": t_from, "to": t_to}

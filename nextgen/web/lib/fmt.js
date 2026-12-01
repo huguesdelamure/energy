@@ -71,11 +71,21 @@ export const outageReason = (r) =>
     EXTERNAL_EVENT: "événement extérieur",
     ENVIRONMENTAL_CONSTRAINTS: "contrainte environnementale",
   })[r] ?? (r ? r.toLowerCase().replaceAll("_", " ") : "");
-// Motif court pour les tableaux ; « information complémentaire » ne dit rien, les remarques prennent le relais.
-export function outageShort(reason, remarks) {
+// Motif d'un arrêt nucléaire : tiré des remarques (« information complémentaire » ne dit rien), sinon du motif REMIT.
+export function outageShort(reason, remarks, type) {
   const r = (remarks || "").toLowerCase();
+  if (/grève|mouvement social|strike/.test(r)) return "grève";
+  if (/économie de combustible|fuel saving/.test(r)) return "économie de combustible";
+  if (/modulation/.test(r)) return "modulation";
+  if (/environnement|environmental/.test(r)) return "contrainte environnementale";
+  if (/prolongation de campagne|stretch/.test(r)) return "prolongation de campagne";
   if (/paliers en cours|currently ramping/.test(r)) return "remontée par paliers";
-  if (/prolong|extended/.test(r)) return "prolongation possible";
-  return { FORESEEN_MAINTENANCE: "maintenance", FAILURE: "avarie", COMPLEMENTARY_INFORMATION: "arrêt programmé" }[reason] ?? outageReason(reason);
+  if (type && type !== "PLANNED") return "avarie";
+  if (/^\W*(essai|test)/.test(r)) return "essai";
+  return { FORESEEN_MAINTENANCE: "maintenance", FAILURE: "avarie", COMPLEMENTARY_INFORMATION: "arrêt ou baisse programmés", SHUTDOWN: "arrêt définitif" }[reason] ?? outageReason(reason);
 }
+// Type d'arrêt estimé par l'API (REMIT ne le publie pas).
+export const OUTAGE_KINDS = { ASR: "simple rechargement", VP: "visite partielle", VD: "visite décennale", VC: "visite complète" };
+export const outageKind = (o) =>
+  o?.kind ? `<span class="tag" title="${OUTAGE_KINDS[o.kind]}, type estimé : ${int(o.planned_days)} j annoncés un an avant le début">${o.kind} estimé</span>` : "";
 export const unitName = (n) => n.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase()).replace(/^St /, "Saint-");

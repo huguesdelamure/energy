@@ -110,10 +110,13 @@ CREATE OR REPLACE FUNCTION entsoe.cum_histo_per_unit(units text[], t_from timest
   n int, bins int, norm boolean, cf_max double precision)
 RETURNS TABLE (metric text, eic_code text, "order" double precision, share double precision)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  WITH u AS (
+  -- MATERIALIZED : la capacité est calculée une fois par unité, pas à chaque ligne (plus de 3 min sinon). Sans
+  -- capacité publiée : quantile 99,9 % sur 3 ans, hors valeurs aberrantes à 32 767 MW (comme api.entsoe_unit_capacity).
+  WITH u AS MATERIALIZED (
     SELECT u.id, u.eic,
       CASE WHEN norm THEN coalesce(u.capacity,
-        (SELECT max(gen) FROM raw.generation_unit WHERE unit_id = u.id)) ELSE 1 END AS cap
+        (SELECT percentile_cont(0.999) WITHIN GROUP (ORDER BY x.gen) FROM raw.generation_unit x
+         WHERE x.unit_id = u.id AND x.time > now() - interval '3 years' AND x.gen < 32767)) ELSE 1 END AS cap
     FROM raw.unit u WHERE u.eic = ANY(units)
   ),
   s AS (

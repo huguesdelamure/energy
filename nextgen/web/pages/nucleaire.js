@@ -105,7 +105,7 @@ export async function render(app, { signal }) {
     rt.body.innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="num">Retour</th><th>Tranche</th><th class="num">MW</th><th>Type</th><th>Motif</th><th class="num">Dans</th></tr></thead><tbody>${back
       .map((u) => {
         const b = u.outage.back ? t(u.outage.back) : null;
-        return `<tr><td class="num">${b ? f.day(b) : "–"}</td><td><a href="/nucleaire/${f.esc(u.code)}">${f.esc(u.code)}</a></td><td class="num">${f.int(u.capacity - u.available)}</td><td>${u.outage.forced ? '<span class="tag forced">fortuit</span>' : "prog."}</td><td>${f.esc(f.outageShort(u.outage.reason, u.outage.remarks))}</td><td class="num">${b ? f.days(b - now) : "–"}</td></tr>`;
+        return `<tr><td class="num">${b ? f.day(b) : "–"}</td><td><a href="/nucleaire/${f.esc(u.code)}">${f.esc(u.code)}</a></td><td class="num">${f.int(u.capacity - u.available)}</td><td>${u.outage.forced ? '<span class="tag forced">fortuit</span>' : "prog."}</td><td>${f.outageKind(u.outage) || f.esc(f.outageShort(u.outage.reason, u.outage.remarks, u.outage.type))}</td><td class="num">${b ? f.days(b - now) : "–"}</td></tr>`;
       })
       .join("")}</tbody></table></div>`;
   }, { ...opts, rows: 8 });
@@ -186,14 +186,14 @@ function renderRemit(p, signal) {
       rows = rows.filter((m) => !seen.has(m.identifier) && seen.add(m.identifier));
     }
     if (etat === "actifs") rows = rows.filter((m) => m.status === "ACTIVE");
-    if (term) rows = rows.filter((m) => `${m.unit} ${m.code} ${m.identifier} ${f.outageReason(m.reason)} ${m.remarks ?? ""}`.toLowerCase().includes(term));
+    if (term) rows = rows.filter((m) => `${m.unit} ${m.code} ${m.identifier} ${f.outageShort(m.reason, m.remarks, m.type)} ${m.kind ? `${m.kind} ${f.OUTAGE_KINDS[m.kind]}` : ""} ${m.remarks ?? ""}`.toLowerCase().includes(term));
     p.note.textContent = `${fr ? `du ${f.date(fr.from)} au ${f.date(fr.to - DAY)}` : "−1 an à +6 mois"}, ${f.int(rows.length)} message${rows.length > 1 ? "s" : ""}, du plus récemment publié au plus ancien`;
     if (!rows.length) return empty(p.body, "Aucun message pour ce filtre.");
     const shown = rows.slice(0, limit);
     p.body.innerHTML = `<div class="tbl-wrap"><table class="tbl dense"><thead><tr><th>Tranche</th><th>Publié</th><th>Début</th><th>Fin</th><th class="num">Durée</th><th class="num">Dispo. MW</th><th class="num">PN</th><th>Type</th><th>Motif</th><th class="num">Version</th><th>État</th><th>Remarques</th></tr></thead><tbody>${shown
       .map((m) => {
         const s = t(m.start), e = t(m.end);
-        return `<tr${m.status !== "ACTIVE" ? ' class="muted"' : ""}><td>${m.code ? `<a href="/nucleaire/${f.esc(m.code)}">${f.esc(m.code)}</a>` : f.esc(m.unit)}</td><td class="num">${f.dateTime(t(m.update))}</td><td class="num">${f.dateTime(s)}</td><td class="num">${f.dateTime(e)}</td><td class="num">${f.duration(e - s)}</td><td class="num">${f.int(m.available)}</td><td class="num">${f.int(m.capacity)}</td><td>${m.type !== "PLANNED" ? '<span class="tag forced">fortuit</span>' : "prog."}</td><td>${f.esc(f.outageReason(m.reason))}</td><td class="num">${f.int(m.version)}</td><td>${{ ACTIVE: "actif", INACTIVE: "inactif", DISMISSED: "annulé" }[m.status] ?? f.esc(m.status)}</td><td class="wrap">${((r) => `<div class="clamp" title="${f.esc(r)}">${f.esc(r)}</div>`)((m.remarks || "").split("--------")[0].trim())}</td></tr>`;
+        return `<tr${m.status !== "ACTIVE" ? ' class="muted"' : ""}><td>${m.code ? `<a href="/nucleaire/${f.esc(m.code)}">${f.esc(m.code)}</a>` : f.esc(m.unit)}</td><td class="num">${f.dateTime(t(m.update))}</td><td class="num">${f.dateTime(s)}</td><td class="num">${f.dateTime(e)}</td><td class="num">${f.duration(e - s)}</td><td class="num">${f.int(m.available)}</td><td class="num">${f.int(m.capacity)}</td><td>${m.type !== "PLANNED" ? '<span class="tag forced">fortuit</span>' : "prog."}</td><td>${f.outageKind(m) || f.esc(f.outageShort(m.reason, m.remarks, m.type))}</td><td class="num">${f.int(m.version)}</td><td>${{ ACTIVE: "actif", INACTIVE: "inactif", DISMISSED: "annulé" }[m.status] ?? f.esc(m.status)}</td><td class="wrap">${((r) => `<div class="clamp" title="${f.esc(r)}">${f.esc(r)}</div>`)((m.remarks || "").split("--------")[0].trim())}</td></tr>`;
       })
       .join("")}</tbody></table></div>${shown.length < rows.length ? `<div class="pb"><button class="btn" type="button">Afficher ${f.int(Math.min(rows.length - shown.length, 200))} de plus (${f.int(rows.length - shown.length)} restants)</button></div>` : ""}`;
     p.body.querySelector(".pb .btn")?.addEventListener("click", () => { limit += 200; show(); });
@@ -317,9 +317,10 @@ function renderWall(p, status, signal) {
   const draw = () => load(p.body, () => Promise.all([status, get("nuclear/recent", { hours }, signal)]), ([st, rec]) => {
     if (!rec.data.last) return empty(p.body, "Aucune production publiée ces trois derniers jours.");
     const units = st.data.units.map((u) => ({ ...u, steps: u.steps.map(([a, b, v]) => [t(a), t(b), v]) }));
+    const kinds = Object.fromEntries(st.data.units.filter((u) => u.outage?.kind).map((u) => [u.code, u.outage.kind]));
     const backs = Object.fromEntries(st.data.units.filter((u) => u.outage?.back).map((u) => [u.code, t(u.outage.back)]));
     p.body.innerHTML = '<div class="wall-wrap"></div>';
-    drawWall(p.body.firstChild, p.readout, { units, recent: rec.data, order, backs });
+    drawWall(p.body.firstChild, p.readout, { units, recent: rec.data, order, backs, kinds });
   }, { signal, rows: 6 });
   draw();
 }

@@ -102,7 +102,7 @@ export async function render(app, { args: [code], signal }) {
         .map((m) => {
           const s = Date.parse(m.start_date), e = Date.parse(m.end_date);
           const forced = m.type !== "PLANNED";
-          return `<tr${m.status !== "ACTIVE" ? ' class="muted"' : ""}><td class="num">${f.dateTime(s)}</td><td class="num">${f.dateTime(e)}</td><td class="num">${f.duration(e - s)}</td><td class="num">${f.int(m.available)}</td><td>${forced ? '<span class="tag forced">fortuit</span>' : "prog."}</td><td>${f.esc(f.outageReason(m.reason))}</td><td class="num">${f.date(m.publication)}</td><td class="num">${m.version}</td><td>${{ ACTIVE: "actif", INACTIVE: "inactif", DISMISSED: "annulé" }[m.status] ?? f.esc(m.status)}</td><td class="wrap">${f.esc((m.remarks || "").split("--------")[0].trim())}</td></tr>`;
+          return `<tr${m.status !== "ACTIVE" ? ' class="muted"' : ""}><td class="num">${f.dateTime(s)}</td><td class="num">${f.dateTime(e)}</td><td class="num">${f.duration(e - s)}</td><td class="num">${f.int(m.available)}</td><td>${forced ? '<span class="tag forced">fortuit</span>' : "prog."}</td><td>${f.outageKind(m) || f.esc(f.outageShort(m.reason, m.remarks, m.type))}</td><td class="num">${f.date(m.publication)}</td><td class="num">${m.version}</td><td>${{ ACTIVE: "actif", INACTIVE: "inactif", DISMISSED: "annulé" }[m.status] ?? f.esc(m.status)}</td><td class="wrap">${f.esc((m.remarks || "").split("--------")[0].trim())}</td></tr>`;
         })
         .join("")}</tbody></table></div>${shown.length < rows.length ? `<div class="pb"><button class="btn" type="button">Afficher les ${rows.length} messages</button></div>` : ""}`;
       msgs.body.querySelector(".pb .btn")?.addEventListener("click", () => { showAll = true; draw(); });

@@ -41,7 +41,7 @@ function path(values, n, pn) {
  * units : tranches de nuclear/status (steps en millisecondes) ; recent : réponse de nuclear/recent.
  * order : "nom" | "production". Le palier est indiqué par la couleur et l'étiquette de chaque tranche.
  */
-export function wall(container, readout, { units, recent, order = "nom", backs = {} }) {
+export function wall(container, readout, { units, recent, order = "nom", backs = {}, kinds = {} }) {
   const t0 = t(recent.from), t1 = t(recent.last);
   const n = Math.round((t1 - t0) / HOUR) + 1;
   const times = Array.from({ length: n }, (_, i) => t0 + i * HOUR);
@@ -80,7 +80,7 @@ export function wall(container, readout, { units, recent, order = "nom", backs =
     for (const c of cells) {
       const u = c.u;
       const back = backs[u.code];
-      const flag = u.state === "off" ? `arrêt${back ? `, retour ${f.day(back)}` : ""}` : u.state === "reduced" ? `réduite à ${f.int(u.available)}${back ? `, ${f.day(back)}` : ""}` : "";
+      const flag = u.state === "off" ? `${kinds[u.code] ? `${kinds[u.code]} estimé` : "arrêt"}${back ? `, retour ${f.day(back)}` : ""}` : u.state === "reduced" ? `réduite à ${f.int(u.available)}${back ? `, ${f.day(back)}` : ""}` : "";
       c.key = u.code;
       html += `<a class="cell${(c.last ?? 0) <= 20 ? " off" : ""}" href="/nucleaire/${f.esc(u.code)}" data-k="${f.esc(u.code)}" title="${f.esc(f.unitName(u.name))}, palier ${f.esc(u.palier ?? "?")}" style="--pc:${pvar(u.palier)}">
   <div class="ch"><b>${f.esc(u.code)}</b><span class="tag">${f.esc(u.palier ?? "")}</span><span class="pn">PN ${f.int(u.capacity)}</span></div>
