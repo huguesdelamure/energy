@@ -184,6 +184,8 @@ def status(params: dict):
         in_service = not u["in_service_until"] or u["in_service_until"] > now
         if not in_service:
             continue
+        # Prochain arrêt annoncé sous 7 jours (puissance disponible nulle).
+        stop = next(((a, sg) for a, _, v, sg in tl.steps(now, now + timedelta(days=7)) if a > now and v <= 0), None) if avail > 0 else None
         state = "off" if avail <= 0 else "reduced" if avail < u["capacity"] - 1 else "on"
         steps = tl.steps(w0, w1)
         change_pts |= {a for a, *_ in steps}
@@ -197,6 +199,8 @@ def status(params: dict):
                 "since": since_at(u, older.get(u["eic"], []), now), "back": tl.back_at(now), "identifier": seg["identifier"] if seg else None,
                 **(kinds.get(seg["identifier"], {}) if seg and avail <= 0 else {}),
             },
+            "next_stop": stop and {"start": stop[0], "back": tl.back_at(stop[0]), "forced": is_forced(stop[1]),
+                                   **(kinds.get(stop[1]["identifier"], {}) if stop[1] else {})},
             "steps": [[a, b, v, is_forced(sg)] for a, b, v, sg in steps if v < u["capacity"] - 1],
         })
 

@@ -88,7 +88,11 @@ export function wall(container, readout, { units, recent, order = "nom", backs =
         : u.state === "reduced" ? (isForced ? `baisse fortuite, ${f.int(u.available)} MW` : `réduite à ${f.int(u.available)} MW`) : "";
       const from = since[u.code];
       const when = from && back ? `du ${f.dayYear(from)} au ${f.dayYear(back)}` : from ? `depuis le ${f.dayYear(from)}` : back ? `retour ${f.dayYear(back)}` : "";
-      const flag = what && `${what}<br>${when}`;
+      // Arrêt annoncé sous 7 jours : seul, ou sous la baisse en cours.
+      const ns = u.next_stop;
+      const soon = ns ? `arrêt prévu ${f.day(t(ns.start))} ${f.hm(t(ns.start))}` : "";
+      const then = !ns ? "" : ns.kind ? `${f.OUTAGE_KINDS[ns.kind]}${ns.back ? `, ${f.days(t(ns.back) - t(ns.start))}` : ""}` : ns.back ? `jusqu’au ${f.dayYear(t(ns.back))}` : "";
+      const flag = what ? `${what}<br>${soon || when}` : soon && `${soon}<br>${then}`;
       c.key = u.code;
       html += `<a class="cell ${level(c.last, u.capacity)}" href="/nucleaire/${f.esc(u.code)}" data-k="${f.esc(u.code)}" title="${f.esc(f.unitName(u.name))}, palier ${f.esc(u.palier ?? "?")}" style="--pc:${pvar(u.palier)}">
   <div class="ch"><b>${f.esc(u.code)}</b><span class="tag">${f.esc(u.palier ?? "")}</span><span class="pn">PN ${f.int(u.capacity)}</span></div>
