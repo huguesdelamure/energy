@@ -77,6 +77,7 @@ LANGUAGE sql IMMUTABLE AS $$
     SELECT 'histo'::text, (b - 0.5) * stats.hi / bins,
       count(*)::double precision / (stats.cnt * stats.hi / bins)
     FROM h, stats WHERE b >= 1 GROUP BY b, stats.hi, stats.cnt
+    ORDER BY b  -- Grafana relie les points dans l'ordre reçu
   )
   SELECT * FROM cum UNION ALL SELECT * FROM histo
 $$;
