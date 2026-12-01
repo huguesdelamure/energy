@@ -105,7 +105,7 @@ export async function render(app, { signal }) {
     rt.body.innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="num">Retour</th><th>Tranche</th><th class="num">MW</th><th>Type</th><th>Motif</th><th class="num">Dans</th></tr></thead><tbody>${back
       .map((u) => {
         const b = u.outage.back ? t(u.outage.back) : null;
-        return `<tr><td class="num">${b ? f.day(b) : "–"}</td><td><a href="/next/nucleaire/${f.esc(u.code)}">${f.esc(u.code)}</a></td><td class="num">${f.int(u.capacity - u.available)}</td><td>${u.outage.forced ? '<span class="tag forced">fortuit</span>' : "prog."}</td><td>${f.esc(f.outageShort(u.outage.reason, u.outage.remarks))}</td><td class="num">${b ? f.days(b - now) : "–"}</td></tr>`;
+        return `<tr><td class="num">${b ? f.day(b) : "–"}</td><td><a href="/nucleaire/${f.esc(u.code)}">${f.esc(u.code)}</a></td><td class="num">${f.int(u.capacity - u.available)}</td><td>${u.outage.forced ? '<span class="tag forced">fortuit</span>' : "prog."}</td><td>${f.esc(f.outageShort(u.outage.reason, u.outage.remarks))}</td><td class="num">${b ? f.days(b - now) : "–"}</td></tr>`;
       })
       .join("")}</tbody></table></div>`;
   }, { ...opts, rows: 8 });
@@ -145,7 +145,7 @@ function renderMatrix(mx, status, signal) {
         .slice()
         .sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }))
         .map((u) => ({
-          code: u.code, site: u.site, href: `/next/nucleaire/${u.code}`, cap: u.capacity, hot: u.state !== "on",
+          code: u.code, site: u.site, href: `/nucleaire/${u.code}`, cap: u.capacity, hot: u.state !== "on",
           title: `${f.unitName(u.name)}, ${f.int(u.capacity)} MW, ${u.state === "on" ? "en service" : u.state === "off" ? "à l’arrêt" : "puissance réduite"}`,
           steps: u.steps.map(([a, b, v, forced]) => [t(a), t(b), v, forced]),
         }));
@@ -193,7 +193,7 @@ function renderRemit(p, signal) {
     p.body.innerHTML = `<div class="tbl-wrap"><table class="tbl dense"><thead><tr><th>Tranche</th><th>Publié</th><th>Début</th><th>Fin</th><th class="num">Durée</th><th class="num">Dispo. MW</th><th class="num">PN</th><th>Type</th><th>Motif</th><th class="num">Version</th><th>État</th><th>Remarques</th></tr></thead><tbody>${shown
       .map((m) => {
         const s = t(m.start), e = t(m.end);
-        return `<tr${m.status !== "ACTIVE" ? ' class="muted"' : ""}><td>${m.code ? `<a href="/next/nucleaire/${f.esc(m.code)}">${f.esc(m.code)}</a>` : f.esc(m.unit)}</td><td class="num">${f.dateTime(t(m.update))}</td><td class="num">${f.dateTime(s)}</td><td class="num">${f.dateTime(e)}</td><td class="num">${f.duration(e - s)}</td><td class="num">${f.int(m.available)}</td><td class="num">${f.int(m.capacity)}</td><td>${m.type !== "PLANNED" ? '<span class="tag forced">fortuit</span>' : "prog."}</td><td>${f.esc(f.outageReason(m.reason))}</td><td class="num">${f.int(m.version)}</td><td>${{ ACTIVE: "actif", INACTIVE: "inactif", DISMISSED: "annulé" }[m.status] ?? f.esc(m.status)}</td><td class="wrap">${((r) => `<div class="clamp" title="${f.esc(r)}">${f.esc(r)}</div>`)((m.remarks || "").split("--------")[0].trim())}</td></tr>`;
+        return `<tr${m.status !== "ACTIVE" ? ' class="muted"' : ""}><td>${m.code ? `<a href="/nucleaire/${f.esc(m.code)}">${f.esc(m.code)}</a>` : f.esc(m.unit)}</td><td class="num">${f.dateTime(t(m.update))}</td><td class="num">${f.dateTime(s)}</td><td class="num">${f.dateTime(e)}</td><td class="num">${f.duration(e - s)}</td><td class="num">${f.int(m.available)}</td><td class="num">${f.int(m.capacity)}</td><td>${m.type !== "PLANNED" ? '<span class="tag forced">fortuit</span>' : "prog."}</td><td>${f.esc(f.outageReason(m.reason))}</td><td class="num">${f.int(m.version)}</td><td>${{ ACTIVE: "actif", INACTIVE: "inactif", DISMISSED: "annulé" }[m.status] ?? f.esc(m.status)}</td><td class="wrap">${((r) => `<div class="clamp" title="${f.esc(r)}">${f.esc(r)}</div>`)((m.remarks || "").split("--------")[0].trim())}</td></tr>`;
       })
       .join("")}</tbody></table></div>${shown.length < rows.length ? `<div class="pb"><button class="btn" type="button">Afficher ${f.int(Math.min(rows.length - shown.length, 200))} de plus (${f.int(rows.length - shown.length)} restants)</button></div>` : ""}`;
     p.body.querySelector(".pb .btn")?.addEventListener("click", () => { limit += 200; show(); });

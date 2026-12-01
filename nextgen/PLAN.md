@@ -1,6 +1,6 @@
 # energy nextgen
 
-Nouvelle interface d'energy.mgmt0.net, servie sous `/next/` à côté de Grafana, qui ne change pas.
+Nouvelle interface d'energy.mgmt0.net, servie à la racine ; Grafana est sous `/grafana/` depuis le 01/12/2026 (avant : `/next/` et la racine, redirigés).
 Même couverture fonctionnelle que les 24 dashboards, langage visuel validé le 27/11/2026 (maquette v2 :
 sombre, dense, panneaux, codes de tranches).
 
@@ -19,7 +19,7 @@ côté serveur (2 000 points au plus par série), donc le SVG suffit, et le site
 
 ## API
 
-`GET /next/api/<endpoint>?<params>`, réponse JSON `{"meta": {...}, "data": ...}` ; dates ISO 8601,
+`GET /api/<endpoint>?<params>`, réponse JSON `{"meta": {...}, "data": ...}` ; dates ISO 8601,
 puissances en MW, énergies en TWh. Cache mémoire de 5 min par URL. Erreurs : `{"error": "..."}` + code HTTP.
 Le rôle `energy_api` n'a que `EXECUTE` sur les fonctions `api.*`, un `statement_timeout` de 15 s et des
 transactions en lecture seule.
@@ -39,7 +39,7 @@ Les endpoints appellent les fonctions des dashboards Grafana telles quelles quan
 donc mêmes chiffres. Les fonctions `api.*` et les agrégats `agg.*` ne servent qu'aux longues périodes et aux
 corrections de défauts des fonctions d'origine.
 
-| Page `/next/...` | Dashboards d'origine (uid) | Endpoints | Agrégats |
+| Page `/...` | Dashboards d'origine (uid) | Endpoints | Agrégats |
 |---|---|---|---|
 | `nucleaire` | Overview (q7Ip), Availability timeline (cM9g), Aggregated availability (uMjg), Yearly (vJYZ) | `nuclear/status` (`as_of`), `recent`, `availability`, `production`, `yearly`, `outages` | `rte_unit_daily`, `nuclear_avail_daily` |
 | `nucleaire/<tranche>` | Unit availability (gr_6) | `nuclear/unit` (`as_of`) | `rte_unit_daily` |
@@ -63,7 +63,7 @@ Différences avec Grafana :
 - Production ENTSO-E (corrigé le 27/11/2026 dans Grafana et nextgen, `raw.gen_hourly`,
   `entsoe.generation_per_countries`, `api.country_mix`, `agg.refresh_entsoe_gen_daily`) : jusqu'au 19/12/2024,
   ENTSO-E ne publie qu'un sens par pas pour les STEP, l'autre reste NULL ; la moyenne ignorait ces pas et
-  surestimait turbinage et pompage (France 2019 : 8,7 TWh au lieu de 5,0). Sens non publié compté 0 (consommation
+  surestimait turbinage et pompage (agrégat France 2019 : 8,7 TWh au lieu de 5,0, jamais mesuré dans Grafana). Sens non publié compté 0 (consommation
   complétée pour le stockage seulement). Grafana et nextgen restent identiques.
 - Limites de période : Unités RTE 92 jours (4,5 Mo de séries horaires pour le nucléaire), Cartes 400 jours,
   20 ans ailleurs ; au-delà, message explicite. Corrélations sur 5 ans : environ 20 s à froid (même fonction que
@@ -80,33 +80,37 @@ Différences avec Grafana :
   ferait appeler un serveur de tuiles tiers par chaque visiteur (décision de Hugues).
 - Identique par construction : courbes RTE saisies à la main (`rte-*`), fonction vide en base, vides dans les deux ;
   couches MVT des éoliennes, désactivées dans le dashboard Grafana.
+- Éolien terrestre par année d'installation : années de production lues en base (`odre.production_years`, Grafana et
+  nextgen), l'original s'arrêtait à 2023 ; références IRENA (2021) et RTE (2022) inchangées.
+- Éolien en mer (`eolien-en-mer`, `340_api_offshore.sql`) : signe remis à l'endroit du 01/08 au 19/09/2023, publié inversé
+  par RTE (Saint-Nazaire, Saint-Brieuc) ; ni Grafana ni Unités ne le corrigent.
 - Facteurs d'émission Ember : la fonction ne renvoie aucun facteur chiffré (comme Grafana), affiché tel quel.
 
 Tests : `py_compile` et `node --check` sur tout ; `sloplint` sur `app.css` (0 échec) ; appel de chaque route avec ses paramètres par défaut puis
 absurdes (200 ou 400, jamais 500) ; captures de bout en bout dans Firefox Developer Edition (WebDriver BiDi)
 sur l'API locale, à 1 280 et 390 px, sans erreur console ni débordement horizontal ; sonde qui clique chaque choix
 de chaque page et survole chaque graphique (aucune erreur) ; Cartes testée avec un échantillon de `/static/`
-servi par `server.py --static`. Les unités systemd et l'extrait Apache sont écrits, pas encore exécutés.
+servi par `server.py --static`. 
 
-## Parité avec Grafana : liste de contrôle (validée par Hugues le 28/11/2026)
+## Parité avec Grafana : liste de contrôle (validée par Hugues le 28/11/2026, contrôles reformulés le 01/12/2026)
 
 Chaque dashboard Grafana est repris par une page, en appelant la même fonction SQL quand c'est possible (mêmes
-chiffres par construction) ; les écarts voulus sont listés dans « Différences avec Grafana » ci-dessus.
+chiffres par construction) ; pas de comparaison visuelle page par page ; les écarts voulus sont listés dans « Différences avec Grafana » ci-dessus.
 
 | Dashboard Grafana | Page nextgen | Contrôle fait |
 |---|---|---|
-| Overview, Availability timeline, Aggregated availability, Yearly | `nucleaire` | production FR ENTSO-E contre RTE : 0,4 % d'écart ; cumul nucléaire FR 360,09 et 371,50 TWh identiques aux deux sources |
+| Overview, Availability timeline, Aggregated availability, Yearly | `nucleaire` | production FR ENTSO-E contre RTE : 0,4 % d'écart ; cumul nucléaire FR 2024 et 2025 : 360,09 et 371,50 TWh, mêmes valeurs par la fonction Grafana et par l'API (relu le 01/12/2026) |
 | Unit availability | `nucleaire/<tranche>` | mêmes paliers REMIT ; période « depuis 2015 » |
 | Units generation variations, Production per unit, Charge factor duration curve | `unites` | fonctions `rte.*` d'origine ; défaut du filtre de type corrigé (`api.rte_units*`) |
-| Production per countries and types, Heatmap, Cumulative yearly, Coverage of demand, Correlatograms | `europe` | mêmes fonctions `entsoe.*` ; STEP France 2019 : 5,02 TWh turbinés et 5,45 TWh pompés dans Grafana et nextgen après correction |
-| Euro Day Ahead Prices, Cumulative negative hours, Capture price and rate | `prix` | heures négatives 2023 et 2024 identiques à RTE |
+| Production per countries and types, Heatmap, Cumulative yearly, Coverage of demand, Correlatograms | `europe` | mêmes fonctions `entsoe.*` ; STEP France 2019 : 5,02 TWh turbinés par la fonction Grafana et par l'API (relu le 01/12/2026) ; 5,45 TWh pompés : agrégat et API seulement, Grafana n'affiche pas le pompage |
+| Euro Day Ahead Prices, Cumulative negative hours, Capture price and rate | `prix` | heures négatives FR 2023 et 2024 : 147 et 352, mêmes valeurs par la fonction Grafana et par l'API (relu le 01/12/2026) |
 | Interconnect physical flow and commercial exchange | `echanges` | solde FR par arêtes et par solde : −300 contre −299,5 MW ; solde net identique sur toutes les arêtes, plus SE vers DK conservée |
 | Production x CO2 mosaic, Change in production, exchange and demand | `monde` | fonctions `ember.*` d'origine |
 | Onshore wind CF per installation year | `eolien-solaire` | ODRÉ 2022 : facteur de charge 22 %, 91 % de la production RTE |
 | Production capacities, Wind and solar CF map, Wind turbines CF map | `cartes` | mêmes fonctions `map.*` et fichiers `/static/` |
 | Home | barre de navigation | |
 
-Pages sans équivalent Grafana (ajouts, pas de parité à établir) : `hydraulique`, `thermique`, panneau régional
+Pages sans équivalent Grafana (ajouts, pas de parité à établir) : `hydraulique`, `thermique`, `eolien-en-mer`, `sources`, panneau régional
 éCO2mix. Vérifiées par trois audits de code, la sonde de clics et des recoupements de sources (REMIT, ODRÉ, RTE).
 
 Tests à chaque lot : routes de l'API (paramètres par défaut puis absurdes : 200 ou 400, jamais 500), sonde qui
@@ -127,9 +131,8 @@ Chaque lot est vérifié en local contre la base de Lauren par tunnel SSH, avant
 ## Mise en production (faite le 28/11/2026, accord de Hugues)
 
 En place sur Lauren : API `/opt/energy/nextgen/api` (service `energy-nextgen`, 127.0.0.1:8090,
-`/etc/energy/nextgen.env`, pgpass `/etc/energy/api.pgpass` en energy:energy 600), front `/srv/energy/next`
-(root, lecture seule), extrait `/etc/apache2/energy-next.conf` inclus dans `sites-available/energy.conf` avant le
-mandataire Grafana, timer `energy-agg-refresh` actif. Mise à jour : archives de `nextgen/api` et `nextgen/web`
+`/etc/energy/nextgen.env`, pgpass `/etc/energy/api.pgpass` en energy:energy 600), front `/srv/energy/web`
+(root, lecture seule), `deploy/apache/energy.conf` (`/api/`, `/grafana/`, redirections), timer `energy-agg-refresh` actif. Mise à jour : archives de `nextgen/api` et `nextgen/web`
 extraites aux mêmes chemins, puis `systemctl restart energy-nextgen` (le front n'a pas d'étape de build).
 Collecte : un service par jeu ENTSO-E, `entsoe-update@<jeu>` (A75, A73, A44, A65, A69, A11, A09, A09DA ; timers
 horaires étalés de :20 à :30, 1,5 s entre deux requêtes par processus) : un jeu lent ou en erreur ne retarde pas les
@@ -143,13 +146,12 @@ Procédure suivie :
   `agg.refresh_entsoe_gen_daily(J-7)` (ENTSO-E republie les jours récents), `agg.refresh_price_daily(J-3)`
   (le day-ahead publie J+1), `agg.refresh_flow_daily(J-7)` ; remplissages initiaux faits sur Lauren le 27/11/2026 ;
   unités prêtes dans `nextgen/deploy/` (`energy-agg-refresh.service/.timer`, `energy-nextgen.service`,
-  `apache-next.conf`) ; fichier `/etc/energy/nextgen.env` (PGHOST, PGDATABASE, PGUSER=energy_api, PGPASSFILE) ;
+  puis retiré : tout est dans `deploy/apache/energy.conf`) ; fichier `/etc/energy/nextgen.env` (PGHOST, PGDATABASE, PGUSER=energy_api, PGPASSFILE) ;
 - service `energy-nextgen.service` (utilisateur `energy`, écoute `127.0.0.1:8090`) ;
-- Apache : `/next/` servi depuis `/srv/energy/next` (extrait `/etc/apache2/energy-next.conf`), `/next/api/` mandaté vers 8090, déclarés avant le
-  mandataire Grafana, comme `/static/`.
+- Apache : racine servie depuis `/srv/energy/web`, `/api/` mandaté vers 8090, `/grafana/` vers 3000 (préfixe retiré).
 
-Retour arrière : `a2disconf`/retrait des deux directives Apache, `systemctl disable --now energy-nextgen`,
-`DROP SCHEMA api, agg CASCADE`, `REVOKE ... ON SCHEMA entsoe, rte, ember, odre, map FROM energy_api`, `DROP ROLE energy_api`. Grafana n'est touché à aucune étape.
+Retour arrière : remettre `energy.conf`, `grafana.conf` et le drop-in Grafana de `/root/energy-avant-racine.Mgvt`, `systemctl disable --now energy-nextgen`,
+`DROP SCHEMA api, agg CASCADE`, `REVOKE ... ON SCHEMA entsoe, rte, ember, odre, map FROM energy_api`, `DROP ROLE energy_api`.
 
 ## Corrections relevées sur la maquette
 

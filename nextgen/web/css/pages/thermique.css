@@ -21,3 +21,7 @@
 .tchart-lbl + .pb { padding-top: var(--space-2xs); }
 
 @media (max-width: 40rem) { .twall .wall { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
+
+/* Peu de sites (éolien en mer, solaire) : les cases remplissent la ligne. */
+.twall.few .wall { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+@media (max-width: 40rem) { .twall.few .wall { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } }

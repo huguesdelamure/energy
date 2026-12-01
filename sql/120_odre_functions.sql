@@ -15,6 +15,17 @@ CREATE OR REPLACE FUNCTION raw.odre_snapshot_for(y int) RETURNS text LANGUAGE sq
   SELECT coalesce((SELECT snapshot FROM raw.odre_installation WHERE year = y LIMIT 1), 'current')
 $$;
 
+-- Années de production proposées : un registre au 31/12 par année chargée, puis l'année suivante, qui retombe sur le
+-- registre courant (12 mois glissants, voir raw.odre_snapshot_for). Suit les registres chargés, sans liste à la main.
+CREATE OR REPLACE FUNCTION odre.production_years()
+RETURNS TABLE (year int, label text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT x.year::int, x.year::text FROM (SELECT DISTINCT o.year FROM raw.odre_installation o WHERE o.year IS NOT NULL) x
+  UNION ALL
+  SELECT max(o.year) + 1, 'last 12 months' FROM raw.odre_installation o HAVING max(o.year) IS NOT NULL
+  ORDER BY 1 DESC
+$$;
+
 -- Installations filtrées avec leur facteur de charge, pour les années de production demandées.
 -- Exclut les installations mises en service pendant ou après l'année (année de production incomplète).
 CREATE OR REPLACE FUNCTION raw.odre_cf(filieres text[], combustibles text[], technologies text[], years int[],

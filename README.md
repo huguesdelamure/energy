@@ -1,7 +1,7 @@
 # energy.mgmt0.net
 
 Republication de [energygraph.info](https://energygraph.info), dont l'auteur a cessé la maintenance :
-électricité en Europe, en France et dans le monde, à partir de données publiques, affichée dans Grafana.
+électricité en Europe, en France et dans le monde, à partir de données publiques, affichée par une interface maison (`nextgen/`), et par Grafana sous `/grafana/`.
 
 Site : https://energy.mgmt0.net
 
@@ -29,7 +29,7 @@ Site : https://energy.mgmt0.net
 
 - PostgreSQL 18 + TimescaleDB (édition Apache) : tables brutes dans `raw` (jamais exposées),
   fonctions `SECURITY DEFINER` dans `entsoe`, `rte`, `odre`, `ember`, `map`, seules appelables par Grafana.
-- Grafana 12 en lecture anonyme. Le rôle `grafana_ro` : exécution des fonctions publiées uniquement,
+- Grafana 13 en lecture anonyme, sous `/grafana/`. Le rôle `grafana_ro` : exécution des fonctions publiées uniquement,
   transactions en lecture seule, `statement_timeout` 10 s, 5 connexions.
 - Collecteurs Python sous `collector/`, lancés par des timers systemd (`deploy/systemd/`).
 - Apache en frontal (`deploy/apache/`), ressources statiques des cartes sous `/static/`.

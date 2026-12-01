@@ -7,7 +7,7 @@ from db import BadRequest, param_range, query
 PARIS = ZoneInfo("Europe/Paris")
 SITES = {
     "BELLEVILLE": "BEL", "BLAYAIS": "BLA", "BUGEY": "BUG", "CATTENOM": "CAT", "CHINON": "CHB", "CHOOZ": "CHO",
-    "CIVAUX": "CIV", "CRUAS": "CRU", "DAMPIERRE": "DAM", "FESSENHEIM": "FES", "FLAMANVILLE": "FLA",
+    "CIVAUX": "CIV", "CRUAS": "CRU", "DAMPIERRE": "DAM", "FESSENHEIM": "FSH", "FLAMANVILLE": "FLA",
     "GOLFECH": "GOL", "GRAVELINES": "GRA", "NOGENT": "NOG", "PALUEL": "PAL", "PENLY": "PEN", "ST ALBAN": "SAL",
     "ST LAURENT": "SLB", "TRICASTIN": "TRI",
 }

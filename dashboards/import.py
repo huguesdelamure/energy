@@ -25,6 +25,7 @@ FOLDERS = {  # folderId d'origine -> (uid, titre)
 }
 INFINITY_UID = "d7489df0-0285-4aad-947c-27b089483f47"
 HOME_UID = "e72-tIG4z"
+CF_VINTAGE_UID = "KhwOJrB4k"
 AGGREGATED_AVAILABILITY_UID = "uMjgqrW4z"
 
 
@@ -67,6 +68,28 @@ def drop_rte_curves(dash):
     dash["templating"]["list"] = [v for v in dash["templating"]["list"] if v["name"] != "rte_updates"]
 
 
+def extend_cf_vintage(dash):
+    """Années de production : liste lue en base (l'original s'arrête à 2023, libellé « last 12 months »), dernière année
+    complète par défaut. Couverture : jointure externe, les références RTE du dashboard s'arrêtent à 2022."""
+    status, res = api("POST", "/api/ds/query", {"from": "now-1h", "to": "now", "queries": [{
+        "refId": "A", "datasource": {"uid": "energy-pg"}, "format": "table",
+        "rawSql": "select max(year) - 1 as y from odre.production_years()"}]})
+    assert status == 200, res
+    last = str(res["results"]["A"]["frames"][0]["data"]["values"][0][0])
+    sql = "select label as __text, year::text as __value from odre.production_years() order by year desc"
+    dash["time"]["to"] = f"{last}-01-02T00:00:00.000Z"  # original : 2021-01-02
+    for v in dash["templating"]["list"]:
+        if v["name"] == "year":
+            v.update(type="query", datasource={"type": "grafana-postgresql-datasource", "uid": "energy-pg"},
+                     query=sql, definition=sql, refresh=1, sort=0, regex="", options=[],
+                     current={"selected": True, "text": [last], "value": [last]})
+            v.pop("queryValue", None)
+    for p in dash["panels"]:
+        for t in p.get("transformations") or []:
+            if t["id"] == "joinByField" and t["options"].get("byField") == "year":
+                t["options"]["mode"] = "outer"
+
+
 HOME_HEADER = (
     '<h1 id="energy">energy.mgmt0.net</h1>\r\n'
     '<p>Electricity in the World, Europe and France, and its greenhouse gas emissions, '
@@ -101,9 +124,13 @@ def rebrand(dash):
 
 def main(src):
     status, _ = api("GET", f"/api/datasources/uid/{INFINITY_UID}")
+    # Aucune URL permise (hôte inexistant) : les dashboards ne s'en servent qu'avec des données en ligne.
+    infinity = {"name": "Infinity", "uid": INFINITY_UID, "type": "yesoreyeram-infinity-datasource", "access": "proxy",
+                "jsonData": {"allowedHosts": ["https://aucun-hote.invalid"]}}
     if status == 404:
-        print("infinity", api("POST", "/api/datasources", {
-            "name": "Infinity", "uid": INFINITY_UID, "type": "yesoreyeram-infinity-datasource", "access": "proxy"})[0])
+        print("infinity", api("POST", "/api/datasources", infinity)[0])
+    else:
+        print("infinity", api("PUT", f"/api/datasources/uid/{INFINITY_UID}", infinity)[0])
 
     for uid, title in FOLDERS.values():
         if api("GET", f"/api/folders/{uid}")[0] == 404:
@@ -117,6 +144,8 @@ def main(src):
         rebrand(dash)
         if dash["uid"] == AGGREGATED_AVAILABILITY_UID:
             drop_rte_curves(dash)
+        if dash["uid"] == CF_VINTAGE_UID:
+            extend_cf_vintage(dash)
         if dash["uid"] == HOME_UID:
             for p in dash["panels"]:
                 if p["type"] == "dashlist" and p["options"].get("folderId") in FOLDERS:

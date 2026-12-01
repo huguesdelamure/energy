@@ -82,7 +82,7 @@ export function wall(container, readout, { units, recent, order = "nom", backs =
       const back = backs[u.code];
       const flag = u.state === "off" ? `arrêt${back ? `, retour ${f.day(back)}` : ""}` : u.state === "reduced" ? `réduite à ${f.int(u.available)}${back ? `, ${f.day(back)}` : ""}` : "";
       c.key = u.code;
-      html += `<a class="cell${(c.last ?? 0) <= 20 ? " off" : ""}" href="/next/nucleaire/${f.esc(u.code)}" data-k="${f.esc(u.code)}" title="${f.esc(f.unitName(u.name))}, palier ${f.esc(u.palier ?? "?")}" style="--pc:${pvar(u.palier)}">
+      html += `<a class="cell${(c.last ?? 0) <= 20 ? " off" : ""}" href="/nucleaire/${f.esc(u.code)}" data-k="${f.esc(u.code)}" title="${f.esc(f.unitName(u.name))}, palier ${f.esc(u.palier ?? "?")}" style="--pc:${pvar(u.palier)}">
   <div class="ch"><b>${f.esc(u.code)}</b><span class="tag">${f.esc(u.palier ?? "")}</span><span class="pn">PN ${f.int(u.capacity)}</span></div>
   <div class="cv"><span class="mw">${c.last == null ? "–" : f.int(c.last)}</span><span class="un">MW</span><span class="pct">${c.last == null ? "" : `${f.int((100 * c.last) / u.capacity)} %`}</span></div>
   <div class="flag">${flag || "&nbsp;"}</div>

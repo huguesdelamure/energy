@@ -18,7 +18,7 @@ $$;
 -- Production horaire moyenne (MW) par domaine et filière.
 -- Une ligne sans production mais avec consommation vaut 0 MW produit : jusqu'au 19/12/2024, ENTSO-E ne publie
 -- qu'un sens par pas pour les STEP (et certaines filières), l'autre restant NULL. Ignorer ces lignes faisait la
--- moyenne sur les seuls pas de production et surestimait le turbinage (France 2019 : 8,7 TWh au lieu de 5,0).
+-- moyenne sur les seuls pas de production et surestimait le turbinage (agrégat France 2019 : 8,7 TWh au lieu de 5,0).
 CREATE OR REPLACE FUNCTION raw.gen_hourly(domains smallint[], ptypes production_type[], t_from timestamptz, t_to timestamptz)
 RETURNS TABLE (t timestamptz, domain_id smallint, ptype production_type, mw double precision)
 LANGUAGE sql STABLE AS $$

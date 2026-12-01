@@ -1,11 +1,11 @@
 """API en lecture seule d'energy nextgen.
 
-GET /next/api/<endpoint>?<params> -> {"meta": {...}, "data": ...}
+GET /api/<endpoint>?<params> -> {"meta": {...}, "data": ...}
 Bibliothèque standard + psycopg (déjà utilisé par les collecteurs). Pool de 6 connexions, rôle energy_api
 (EXECUTE sur api.* et les fonctions Grafana). Réponses gardées 5 minutes en mémoire (LRU borné en octets).
 
 Connexion : variables libpq habituelles (PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSFILE...).
-En local, --web sert aussi le front sous /next/ pour travailler sans Apache.
+En local, --web sert aussi le front sous / pour travailler sans Apache.
 """
 import argparse
 from collections import OrderedDict
@@ -29,6 +29,7 @@ import flows
 import hydro
 import maps
 import nuclear
+import offshore
 import prices
 import renewables
 import thermal
@@ -36,17 +37,17 @@ import units
 import world
 
 log = logging.getLogger("energy-api")
-PREFIX = "/next/api/"
+PREFIX = "/api/"
 CACHE_TTL = 300
 CACHE_BYTES = 96 * 1024 * 1024  # LRU borné en octets (clés comprises) : tient dans MemoryMax du service
 ERROR_TTL = 15  # 500 et 504 gardés brièvement : les requêtes identiques en attente ne rejouent pas une requête qui échoue
-# Même politique que deploy/apache-next.conf, appliquée au front local pour que les tests la vérifient.
-CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+# Même politique que deploy/apache/energy.conf, appliquée au front local pour que les tests la vérifient.
+CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 MAX_QUERY = 2048  # les URL du front font moins de 1 Ko ; au-delà, refus (clés de cache géantes)
 
 # Chaque module déclare ses routes ; un nom en double est une erreur de développement.
 ROUTES: dict = {}
-for _m in (nuclear, units, europe, prices, flows, world, renewables, maps, hydro, thermal, eco2mix):
+for _m in (nuclear, units, europe, prices, flows, world, renewables, maps, hydro, thermal, offshore, eco2mix):
     assert not ROUTES.keys() & _m.ROUTES.keys(), _m.__name__
     ROUTES.update(_m.ROUTES)
 
@@ -119,10 +120,10 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         if url.path.startswith(PREFIX):
             return self.api(url)
-        if self.web_root and url.path.startswith("/next"):
-            return self.static(url.path[len("/next"):])
         if self.static_root and url.path.startswith("/static/"):
             return self.static_file(url.path[len("/static/"):])
+        if self.web_root:
+            return self.static(url.path)
         self.error(HTTPStatus.NOT_FOUND, "introuvable")
 
     def api(self, url):
@@ -181,7 +182,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send(200, target.read_bytes(), mimetypes.guess_type(target.name)[0] or "application/octet-stream")
 
     def static(self, path: str):
-        """Front local (développement) : /next/<page>/... retombe sur index.html, routage côté client."""
+        """Front local (développement) : /<page>/... retombe sur index.html, routage côté client."""
         root = self.web_root
         target = (root / path.lstrip("/")).resolve()
         if not target.is_relative_to(root) or not target.is_file():
@@ -196,13 +197,14 @@ def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--bind", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8090)
-    p.add_argument("--web", type=Path, help="sert aussi ce dossier sous /next/ (développement)")
+    p.add_argument("--web", type=Path, help="sert aussi ce dossier sous / (développement)")
     p.add_argument("--static", type=Path, help="sert aussi ce dossier sous /static/ (développement, cartes)")
     a = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     mimetypes.add_type("application/javascript", ".js")
     Handler.web_root = a.web.resolve() if a.web else None
     Handler.static_root = a.static.resolve() if a.static else None
+    ThreadingHTTPServer.request_queue_size = 128  # 5 par défaut : un pic de visiteurs serait refusé
     srv = ThreadingHTTPServer((a.bind, a.port), Handler)
     srv.daemon_threads = True
     log.info("écoute sur %s:%d", a.bind, a.port)

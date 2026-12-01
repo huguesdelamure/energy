@@ -11,7 +11,6 @@ from db import BadRequest, query
 
 # Constantes du dashboard : éolien terrestre.
 FILIERE, COMBUSTIBLE, TECHNOLOGIE = "EOLIE", "", "TERRE"
-YEARS = (2023, 2022, 2021, 2020, 2019, 2018, 2017)  # 2023 = « 12 derniers mois » du registre courant
 NUM = re.compile(r"^\d{0,4}(\.\d{1,6})?$")
 
 # IRENA, Renewable power generation costs 2020 et 2021 : facteur de charge éolien terrestre par année de mise en service.
@@ -36,14 +35,21 @@ RTE_INSTALLED = {2014: 1.096, 2015: 1.01, 2016: 1.481, 2017: 1.714, 2018: 1.559,
                  2021: 1.134, 2022: 1.941}
 
 
+def _years() -> tuple[list[int], int]:
+    """Années de production en base (décroissantes) et celle des 12 derniers mois (registre courant)."""
+    ys = [r["year"] for r in query("SELECT year FROM odre.production_years()")]
+    return ys, ys[0]
+
+
 def _args(params: dict) -> tuple:
-    raw = params.get("years") or "2022"
+    known, rolling = _years()
+    raw = params.get("years") or str(rolling - 1)
     try:
         years = sorted({int(y) for y in raw.split(",") if y.strip()}, reverse=True)
     except ValueError:
         raise BadRequest("years : années séparées par des virgules") from None
-    if not years or any(y not in YEARS for y in years):
-        raise BadRequest(f"years : parmi {', '.join(map(str, YEARS))}")
+    if not years or any(y not in known for y in years):
+        raise BadRequest(f"years : parmi {', '.join(map(str, known))}")
     vals = []
     for name, default in (("min_cf", "0.01"), ("max_cf", "0.5"), ("min_count", "10")):
         v = params.get(name, default).strip()
@@ -58,6 +64,11 @@ def _meta(a: tuple) -> dict:
 
 
 SIG = "%s::text[], %s::text[], %s::text[], %s::int[], %s, %s, %s"
+
+
+def years(params: dict):
+    ys, rolling = _years()
+    return ys, {"rolling": rolling, "default": rolling - 1}
 
 
 def cf_vintage(params: dict):
@@ -80,29 +91,28 @@ def violin(params: dict):
 
 def coverage(params: dict):
     """Couverture du registre ODRÉ filtré par rapport aux chiffres RTE : par année de production (production,
-    capacité, facteur de charge) et par année d'installation (capacité installée). Jointure interne, comme Grafana."""
+    capacité, facteur de charge) et par année d'installation (capacité installée). Sans chiffre RTE (après 2022), colonnes RTE nulles."""
     a = _args(params)
     total = []
     for r in query(f"SELECT * FROM odre.total_per_year({SIG})", a):
-        rte = RTE_TOTAL.get(r["year"])
-        if not rte:
-            continue
+        rte = RTE_TOTAL.get(r["year"], (None, None, None))
         total.append({"year": r["year"], "cf_odre": r["cf_odre"], "prod_odre": r["prod_odre"], "cap_odre": r["cap_odre"],
                       "cf_rte": rte[0], "prod_rte": rte[1], "cap_rte": rte[2],
-                      "prod_share": r["prod_odre"] / rte[1] if r["prod_odre"] is not None else None,
-                      "cap_share": r["cap_odre"] / rte[2] if r["cap_odre"] is not None else None})
+                      "prod_share": r["prod_odre"] / rte[1] if rte[1] and r["prod_odre"] is not None else None,
+                      "cap_share": r["cap_odre"] / rte[2] if rte[2] and r["cap_odre"] is not None else None})
     installed = []
     for r in query(f"SELECT * FROM odre.cap_inst_per_year({SIG})", a):
         rte = RTE_INSTALLED.get(r["inst_year"])
-        if rte is None:
+        if rte is None and r["inst_year"] < max(RTE_INSTALLED):
             continue
         installed.append({"inst_year": r["inst_year"], "prod_year": r["prod_year"], "cap_inst_odre": r["cap_inst_odre"],
-                          "cap_inst_rte": rte, "share": r["cap_inst_odre"] / rte})
+                          "cap_inst_rte": rte, "share": r["cap_inst_odre"] / rte if rte else None})
     return {"total": sorted(total, key=lambda x: x["year"]),
             "installed": sorted(installed, key=lambda x: (x["prod_year"], x["inst_year"]))}, _meta(a)
 
 
 ROUTES = {
+    "odre/years": years,
     "odre/cf-vintage": cf_vintage,
     "odre/violin": violin,
     "odre/coverage": coverage,

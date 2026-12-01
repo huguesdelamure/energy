@@ -9,6 +9,7 @@ from hydro import _hours, _paris_midnight, _remarks
 from nuclear import _as_of
 
 KINDS = ("gaz", "charbon", "fioul", "biomasse", "autre", "stockage", "eolien_mer", "solaire")
+PLANT_KINDS = ("gaz", "charbon", "fioul", "biomasse", "autre", "stockage")  # thermal/plants ; le reste : offshore.py
 THERMAL = ("gaz", "charbon", "fioul", "biomasse")  # filières de thermal/outages
 # Groupes sans type RTE (jamais de production publiée) : gardés si REMIT en parle encore depuis moins de 3 ans.
 UNTYPED_ALIVE = timedelta(days=3 * 365)
@@ -34,8 +35,8 @@ def site_of(name: str) -> str:
     return _SUFFIX.sub("", _PREFIX.sub("", name)).replace("_", " ").strip()
 
 
-def plants(params: dict):
-    """Centrales RTE regroupées par site (voir site_of) : type, capacité, production horaire des dernières heures
+def sites(params: dict, kinds: tuple):
+    """Centrales RTE des types `kinds` regroupées par site (voir site_of) : type, capacité, production horaire des dernières heures
     publiées (somme des groupes), indisponibilités REMIT en cours. Tri : type (ordre KINDS) puis capacité
     décroissante. Capacité : somme des groupes en service, ou, si l'un d'eux n'en a pas, la plus grande de cette
     somme et de celle des centrales REMIT du site."""
@@ -114,13 +115,18 @@ def plants(params: dict):
         p["units"].append({"eic": r["eic"], "name": r["name"], "type": r["kind"], "capacity": r["capacity"]})
         if r["capacity"] is not None:
             p["capacity"] = (p["capacity"] or 0) + r["capacity"]
+    out = [p for p in out if p["type"] in kinds]
     out.sort(key=lambda p: (KINDS.index(p["type"]), -(p["capacity"] or 0), p["site"]))
-    return out, {"from": t0, "last": last, "hours": hours, "now": now, "types": list(KINDS),
+    return out, {"from": t0, "last": last, "hours": hours, "now": now, "types": list(kinds),
                  "source": "RTE Data, REMIT"}
 
 
-def outages(params: dict):
-    """Indisponibilités REMIT des groupes et centrales thermiques (gaz, charbon, fioul, biomasse) en cours ou à
+def plants(params: dict):
+    return sites(params, PLANT_KINDS)
+
+
+def outage_rows(params: dict, kinds: tuple):
+    """Indisponibilités REMIT des groupes et centrales des types `kinds` en cours ou à
     venir : dernière version de chaque message, statut ACTIVE, triées par fin prévue. as_of : état connu à cette
     date (fin du jour UTC)."""
     as_of = _as_of(params) or datetime.now(UTC)
@@ -130,8 +136,12 @@ def outages(params: dict):
         "publication": r["publication"], "start": r["start_date"], "end": r["end_date"],
         "ongoing": r["start_date"] is not None and r["start_date"] <= as_of, "available": r["available"], "capacity": r["capacity"],
         "reason": r["reason"], "remarks": _remarks(r["remarks"]),
-    } for r in query("SELECT * FROM api.thermal_outages(%s)", (as_of,)) if r["kind"] in THERMAL]
-    return out, {"as_of": as_of, "count": len(out), "types": list(THERMAL), "source": "RTE Data, REMIT"}
+    } for r in query("SELECT * FROM api.thermal_outages(%s)", (as_of,)) if r["kind"] in kinds]
+    return out, {"as_of": as_of, "count": len(out), "types": list(kinds), "source": "RTE Data, REMIT"}
+
+
+def outages(params: dict):
+    return outage_rows(params, THERMAL)
 
 
 def fleet(params: dict):

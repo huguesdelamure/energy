@@ -22,7 +22,7 @@ export async function render(app, { args: [code], signal }) {
   let etat = (/^\d{4}-\d{2}-\d{2}$/.test(q.etat || "") && f.validDate(q.etat)) ? q.etat : "";
   const today = f.parisDay();
 
-  const head = h(`<div class="title"><a class="crumb" href="/next/nucleaire">Parc nucléaire</a><h1>${code}</h1><p></p></div>`);
+  const head = h(`<div class="title"><a class="crumb" href="/nucleaire">Parc nucléaire</a><h1>${code}</h1><p></p></div>`);
   const kpiSlot = h("<div></div>");
   const ch = panel({
     title: "Production et disponibilité",

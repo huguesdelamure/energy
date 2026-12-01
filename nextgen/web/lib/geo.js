@@ -42,6 +42,6 @@ export function countriesOf(code) {
 
 let base = null;
 export async function europe() {
-  base ??= fetch("/next/data/europe.json").then((r) => r.json());
+  base ??= fetch("/data/europe.json").then((r) => r.json());
   return base;
 }

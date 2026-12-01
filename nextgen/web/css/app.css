@@ -286,3 +286,11 @@ svg .zsparse { stroke-dasharray: 3 6; }
 .sw.zmix { background-image: repeating-linear-gradient(90deg, transparent 0 7px, var(--color-paper) 7px 9px, transparent 9px 11px, var(--color-paper) 11px 13px); }
 .sw.zlong { background-image: repeating-linear-gradient(90deg, transparent 0 10px, var(--color-paper) 10px 13px); }
 .sw.zsparse { background-image: repeating-linear-gradient(90deg, transparent 0 2px, var(--color-paper) 2px 6px); }
+
+/* Sources et mentions */
+.panel.legal { margin-top: var(--gap-columns); }
+.legal p { max-width: 90ch; margin: 0 0 var(--space-xs); }
+
+/* Onze onglets : marges réduites avant de devoir faire défiler la barre. */
+@media (max-width: 90rem) { .bar .container { gap: var(--space-sm); } .nav a { padding-inline: var(--space-xs); } }
+@media (max-width: 78rem) { .nav a { padding-inline: var(--space-2xs); } }

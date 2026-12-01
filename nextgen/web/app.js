@@ -1,21 +1,22 @@
-// Routage côté client sous /next/ : chaque page est un module chargé à la demande.
+// Routage côté client : chaque page est un module chargé à la demande.
 import { empty, freeRangeControl, h } from "./lib/ui.js";
 
 const ROUTES = [
-  [/^\/next\/?$/, "nucleaire"],
-  [/^\/next\/nucleaire\/?$/, "nucleaire"],
-  [/^\/next\/nucleaire\/([A-Z]{3}\d)\/?$/i, "tranche"],
-  [/^\/next\/hydraulique\/?$/, "hydraulique"],
-  [/^\/next\/thermique\/?$/, "thermique"],
-  [/^\/next\/unites\/?$/, "unites"],
-  [/^\/next\/europe\/?$/, "europe"],
-  [/^\/next\/prix\/?$/, "prix"],
-  [/^\/next\/echanges\/?$/, "echanges"],
-  [/^\/next\/eolien-solaire\/?$/, "eolien-solaire"],
-  [/^\/next\/monde\/?$/, "monde"],
-  [/^\/next\/cartes\/?$/, "cartes"],
+  [/^\/?$/, "nucleaire"],
+  [/^\/nucleaire\/?$/, "nucleaire"],
+  [/^\/nucleaire\/([A-Z]{3}\d)\/?$/i, "tranche"],
+  [/^\/hydraulique\/?$/, "hydraulique"],
+  [/^\/thermique\/?$/, "thermique"],
+  [/^\/eolien-en-mer\/?$/, "eolien-en-mer"],
+  [/^\/unites\/?$/, "unites"],
+  [/^\/europe\/?$/, "europe"],
+  [/^\/prix\/?$/, "prix"],
+  [/^\/echanges\/?$/, "echanges"],
+  [/^\/eolien-solaire\/?$/, "eolien-solaire"],
+  [/^\/monde\/?$/, "monde"],
+  [/^\/cartes\/?$/, "cartes"],
+  [/^\/sources\/?$/, "sources"],
 ];
-const READY = new Set(["nucleaire", "tranche", "hydraulique", "thermique", "unites", "europe", "prix", "echanges", "monde", "eolien-solaire", "cartes"]);
 
 const app = document.getElementById("app");
 let controller = null;
@@ -34,18 +35,14 @@ async function route() {
   }
   const section = page === "tranche" ? "nucleaire" : page;
   document.querySelectorAll("#nav a").forEach((a) => {
-    a.toggleAttribute("aria-current", a.pathname.replace(/\/$/, "") === `/next/${section}`);
+    a.toggleAttribute("aria-current", a.pathname.replace(/\/$/, "") === `/${section}`);
     if (a.hasAttribute("aria-current")) a.setAttribute("aria-current", "page");
   });
   app.replaceChildren();
   if (!page) {
     app.append(h('<div class="panel" style="margin-top:24px"><div class="body"></div></div>'));
-    empty(app.querySelector(".body"), "Page introuvable.", '<a href="/next/">Retour au parc nucléaire</a>');
-    return;
-  }
-  if (!READY.has(page)) {
-    app.append(h('<div class="panel" style="margin-top:24px"><div class="body"></div></div>'));
-    empty(app.querySelector(".body"), "Page en cours de construction.", 'En attendant, la version Grafana reste sur <a href="/">energy.mgmt0.net</a>.');
+    document.title = "Page introuvable, energy";
+    empty(app.querySelector(".body"), "Page introuvable.", '<a href="/">Retour au parc nucléaire</a>');
     return;
   }
   // Une navigation plus récente pendant le chargement du module annule celle-ci (sinon deux pages s'empilent).
@@ -61,7 +58,7 @@ async function route() {
     if (signal.aborted || e.name === "AbortError") return;
     console.error(e);
     app.append(h('<div class="panel" style="margin-top:24px"><div class="body"></div></div>'));
-    empty(app.querySelector(".panel:last-child .body"), "Cette page n’a pas pu s’afficher.", "Recharger la page ; si l’erreur persiste, la version Grafana reste sur <a href=\"/\">energy.mgmt0.net</a>.");
+    empty(app.querySelector(".panel:last-child .body"), "Cette page n’a pas pu s’afficher.", "Recharger la page ; si l’erreur persiste, la <a href=\"/grafana/\">version Grafana</a> reste disponible.");
   }
 }
 
@@ -70,7 +67,8 @@ document.addEventListener("click", (e) => {
   const href = a?.getAttribute("href");
   if (!href || a.getAttribute("target")) return;
   const url = new URL(href, location.href);
-  if (url.origin !== location.origin || !url.pathname.startsWith("/next/") || url.pathname.startsWith("/next/api/")) return;
+  // Seules les pages du routeur : /grafana/, /api/ et /static/ partagent le domaine et se chargent normalement.
+  if (url.origin !== location.origin || !ROUTES.some(([re]) => re.test(url.pathname))) return;
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
   e.preventDefault();
   if (url.href === location.href) return;

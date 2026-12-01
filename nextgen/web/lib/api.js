@@ -1,5 +1,5 @@
-// Appels à /next/api/ ; les dates arrivent en ISO et sont converties en millisecondes par les pages.
-const BASE = "/next/api/";
+// Appels à /api/ ; les dates arrivent en ISO et sont converties en millisecondes par les pages.
+const BASE = "/api/";
 
 export class ApiError extends Error {}
 

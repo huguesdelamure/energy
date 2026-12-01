@@ -1,5 +1,5 @@
 [Unit]
-Description=API energy nextgen (/next/api/), lecture seule via le rôle energy_api
+Description=API energy nextgen (/api/), lecture seule via le rôle energy_api
 After=postgresql.service
 Wants=postgresql.service
 

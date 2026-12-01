@@ -423,7 +423,7 @@ function productionPanel(slot, signal, on) {
 // --- Éoliennes (Wind turbines charge factors map) ------------------------------------------------------------------
 
 function turbinesTab(slot, signal, on) {
-  const p = panel({ title: "Éoliennes et facteur de charge de l’heure", note: "OpenStreetMap, couleur = facteur de charge ERA5 au point, taille = puissance" });
+  const p = panel({ title: "Éoliennes et facteur de charge de l’heure", note: "© contributeurs OpenStreetMap, couleur = facteur de charge ERA5 au point, taille = puissance" });
   slot.append(p.el);
   p.el.append(h(`<div class="legend"><span class="heatleg"><span>0 %</span>${rampSteps("wind")}<span>100 %</span></span><span>Heures UTC. Éoliennes sans puissance connue : plus petit point.</span></div>`));
   const u = unitsPanel(slot, signal, on);
@@ -477,7 +477,7 @@ function turbinesTab(slot, signal, on) {
   }, ({ days, state: s, data }) => {
     tb = data;
     state = s;
-    p.note.textContent = `OpenStreetMap, ${f.int(tb.lat.length)} éoliennes ; couleur = facteur de charge ERA5 au point, taille = puissance`;
+    p.note.textContent = `© contributeurs OpenStreetMap, ${f.int(tb.lat.length)} éoliennes ; couleur = facteur de charge ERA5 au point, taille = puissance`;
     bar = timeBar(days, state, () => { paint(); u.follow(state); }, on);
     p.el.insertBefore(bar.el, p.readout);
     countries().then((rings) => {

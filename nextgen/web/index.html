@@ -3,42 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>energy</title>
+<title>energy, l’électricité en France et en Europe</title>
 <meta name="description" content="Électricité en France, en Europe et dans le monde, à partir de données publiques : parc nucléaire, production, prix, échanges.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500;800&display=swap" rel="stylesheet">
-<script src="/next/theme.js"></script>
-<link rel="stylesheet" href="/next/css/app.css">
-<script type="module" src="/next/app.js"></script>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="energy.mgmt0.net">
+<meta property="og:title" content="energy, l’électricité en France et en Europe">
+<meta property="og:description" content="Électricité en France, en Europe et dans le monde, à partir de données publiques : parc nucléaire, production, prix, échanges.">
+<meta property="og:url" content="https://energy.mgmt0.net/">
+<meta property="og:image" content="https://energy.mgmt0.net/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/chivo-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/css/app.css">
+<script type="module" src="/app.js"></script>
 </head>
 <body>
 <header class="bar">
   <div class="container">
-    <a class="brand" href="/next/">energy</a>
+    <a class="brand" href="/">energy</a>
     <ul class="nav" id="nav">
-      <li><a href="/next/nucleaire">Nucléaire</a></li>
-      <li><a href="/next/hydraulique">Hydraulique</a></li>
-      <li><a href="/next/thermique">Thermique</a></li>
-      <li><a href="/next/unites">Unités</a></li>
-      <li><a href="/next/europe">Europe</a></li>
-      <li><a href="/next/prix">Prix</a></li>
-      <li><a href="/next/echanges">Échanges</a></li>
-      <li><a href="/next/eolien-solaire">Éolien et solaire</a></li>
-      <li><a href="/next/monde">Monde</a></li>
-      <li><a href="/next/cartes">Cartes</a></li>
+      <li><a href="/nucleaire">Nucléaire</a></li>
+      <li><a href="/hydraulique">Hydraulique</a></li>
+      <li><a href="/thermique">Thermique</a></li>
+      <li><a href="/eolien-en-mer">Éolien en mer</a></li>
+      <li><a href="/unites">Unités</a></li>
+      <li><a href="/europe">Europe</a></li>
+      <li><a href="/prix">Prix</a></li>
+      <li><a href="/echanges">Échanges</a></li>
+      <li><a href="/eolien-solaire">Éolien et solaire</a></li>
+      <li><a href="/monde">Monde</a></li>
+      <li><a href="/cartes">Cartes</a></li>
     </ul>
     <span class="fresh" id="fresh"></span>
     <button class="btn theme" id="theme" type="button"></button>
   </div>
 </header>
 <main class="container" id="app">
-  <noscript><p class="state-msg"><b>Ce site trace ses graphiques en JavaScript.</b> Les données brutes restent disponibles sous /next/api/.</p></noscript>
+  <noscript><p class="state-msg"><b>Ce site trace ses graphiques en JavaScript.</b> Les données brutes restent disponibles sous /api/.</p></noscript>
 </main>
 <footer class="foot">
   <div class="container">
-    <span id="sources">Sources : RTE Data, ENTSO-E Transparency, ODRÉ, Ember, Copernicus ERA5, OpenStreetMap.</span>
-    <span>Fork d’<a href="https://energygraph.info">energygraph.info</a>, version Grafana sur <a href="/">energy.mgmt0.net</a>.</span>
+    <span id="sources">Sources : RTE Data, ENTSO-E Transparency, ODRÉ, Ember, Copernicus ERA5, © contributeurs OpenStreetMap.</span>
+    <span><a href="/sources">Sources, licences et mentions légales</a>. Fork d’<a href="https://energygraph.info">energygraph.info</a>, <a href="/grafana/">version Grafana</a>.</span>
   </div>
 </footer>
 </body>
