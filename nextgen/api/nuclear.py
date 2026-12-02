@@ -266,8 +266,10 @@ def unit(params: dict):
     kinds = outage_kinds()
     for o in outages:
         o.update(kinds.get(o["identifier"], {}))
+    grid = query("SELECT day FROM api.nuclear_first_grid() WHERE unit_name = %s", (u["name"],))
     data = {
-        "unit": {k: u[k] for k in ("code", "name", "site", "palier", "eic", "capacity", "in_service_from", "in_service_until")},
+        "unit": {k: u[k] for k in ("code", "name", "site", "palier", "eic", "capacity", "in_service_from", "in_service_until")}
+                | {"first_grid": grid[0]["day"] if grid else None},
         "generation": [[r["time"], r["mw"], r["mw_min"], r["mw_max"]] for r in gen],
         "availability": [[r["time"], r["mw"]] for r in av],
         "outages": outages,

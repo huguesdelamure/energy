@@ -12,6 +12,33 @@
 -- Idempotent. À exécuter en postgres, après nextgen/sql/210_api_nuclear.sql.
 SET ROLE energy;
 
+-- Premier couplage au réseau de chaque tranche (Wikipédia, d'après la base PRIS de l'AIEA) : âge et rang des VD.
+CREATE OR REPLACE FUNCTION api.nuclear_first_grid()
+RETURNS TABLE (unit_name text, day date)
+LANGUAGE sql IMMUTABLE AS $$
+  VALUES
+    ('BELLEVILLE 1', date '1987-10-14'), ('BELLEVILLE 2', date '1988-07-06'), ('BLAYAIS 1', date '1981-06-12'),
+    ('BLAYAIS 2', date '1982-07-17'), ('BLAYAIS 3', date '1983-08-17'), ('BLAYAIS 4', date '1983-05-16'),
+    ('BUGEY 2', date '1978-05-10'), ('BUGEY 3', date '1978-09-21'), ('BUGEY 4', date '1979-03-08'),
+    ('BUGEY 5', date '1979-07-31'), ('CATTENOM 1', date '1986-11-13'), ('CATTENOM 2', date '1987-09-17'),
+    ('CATTENOM 3', date '1990-07-06'), ('CATTENOM 4', date '1991-05-27'), ('CHINON 1', date '1982-11-30'),
+    ('CHINON 2', date '1983-11-29'), ('CHINON 3', date '1986-10-20'), ('CHINON 4', date '1987-11-14'),
+    ('CHOOZ 1', date '1996-08-30'), ('CHOOZ 2', date '1997-04-10'), ('CIVAUX 1', date '1997-12-24'),
+    ('CIVAUX 2', date '1999-12-24'), ('CRUAS 1', date '1983-04-29'), ('CRUAS 2', date '1984-09-06'),
+    ('CRUAS 3', date '1984-05-14'), ('CRUAS 4', date '1984-10-27'), ('DAMPIERRE 1', date '1980-03-23'),
+    ('DAMPIERRE 2', date '1980-12-10'), ('DAMPIERRE 3', date '1981-01-30'), ('DAMPIERRE 4', date '1981-08-18'),
+    ('FLAMANVILLE 1', date '1985-12-04'), ('FLAMANVILLE 2', date '1986-07-18'), ('GOLFECH 1', date '1990-06-07'),
+    ('GOLFECH 2', date '1993-06-18'), ('GRAVELINES 1', date '1980-03-13'), ('GRAVELINES 2', date '1980-08-26'),
+    ('GRAVELINES 3', date '1980-12-12'), ('GRAVELINES 4', date '1981-06-14'), ('GRAVELINES 5', date '1984-08-28'),
+    ('GRAVELINES 6', date '1985-08-01'), ('NOGENT 1', date '1987-10-21'), ('NOGENT 2', date '1988-12-14'),
+    ('PALUEL 1', date '1984-06-22'), ('PALUEL 2', date '1984-09-14'), ('PALUEL 3', date '1985-09-30'),
+    ('PALUEL 4', date '1986-04-11'), ('PENLY 1', date '1990-05-04'), ('PENLY 2', date '1992-02-04'),
+    ('ST ALBAN 1', date '1985-08-30'), ('ST ALBAN 2', date '1986-07-03'), ('ST LAURENT 1', date '1981-01-21'),
+    ('ST LAURENT 2', date '1981-06-01'), ('TRICASTIN 1', date '1980-05-31'), ('TRICASTIN 2', date '1980-08-07'),
+    ('TRICASTIN 3', date '1981-02-10'), ('TRICASTIN 4', date '1981-06-12'), ('FLAMANVILLE 3', date '2024-12-21'),
+    ('FESSENHEIM 1', date '1977-04-06'), ('FESSENHEIM 2', date '1977-10-07')
+$$;
+
 CREATE OR REPLACE FUNCTION api.nuclear_outage_kinds(p_as_of timestamptz DEFAULT now())
 RETURNS TABLE (identifier text, kind text, planned_days int)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
@@ -38,27 +65,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
              CASE WHEN m.publication <= l.start_date - interval '365 days' THEN m.version END DESC NULLS LAST,
              m.publication, m.version
   ),
-  couplage (unit_name, day) AS (VALUES
-      ('BELLEVILLE 1', date '1987-10-14'), ('BELLEVILLE 2', date '1988-07-06'), ('BLAYAIS 1', date '1981-06-12'),
-      ('BLAYAIS 2', date '1982-07-17'), ('BLAYAIS 3', date '1983-08-17'), ('BLAYAIS 4', date '1983-05-16'),
-      ('BUGEY 2', date '1978-05-10'), ('BUGEY 3', date '1978-09-21'), ('BUGEY 4', date '1979-03-08'),
-      ('BUGEY 5', date '1979-07-31'), ('CATTENOM 1', date '1986-11-13'), ('CATTENOM 2', date '1987-09-17'),
-      ('CATTENOM 3', date '1990-07-06'), ('CATTENOM 4', date '1991-05-27'), ('CHINON 1', date '1982-11-30'),
-      ('CHINON 2', date '1983-11-29'), ('CHINON 3', date '1986-10-20'), ('CHINON 4', date '1987-11-14'),
-      ('CHOOZ 1', date '1996-08-30'), ('CHOOZ 2', date '1997-04-10'), ('CIVAUX 1', date '1997-12-24'),
-      ('CIVAUX 2', date '1999-12-24'), ('CRUAS 1', date '1983-04-29'), ('CRUAS 2', date '1984-09-06'),
-      ('CRUAS 3', date '1984-05-14'), ('CRUAS 4', date '1984-10-27'), ('DAMPIERRE 1', date '1980-03-23'),
-      ('DAMPIERRE 2', date '1980-12-10'), ('DAMPIERRE 3', date '1981-01-30'), ('DAMPIERRE 4', date '1981-08-18'),
-      ('FLAMANVILLE 1', date '1985-12-04'), ('FLAMANVILLE 2', date '1986-07-18'), ('GOLFECH 1', date '1990-06-07'),
-      ('GOLFECH 2', date '1993-06-18'), ('GRAVELINES 1', date '1980-03-13'), ('GRAVELINES 2', date '1980-08-26'),
-      ('GRAVELINES 3', date '1980-12-12'), ('GRAVELINES 4', date '1981-06-14'), ('GRAVELINES 5', date '1984-08-28'),
-      ('GRAVELINES 6', date '1985-08-01'), ('NOGENT 1', date '1987-10-21'), ('NOGENT 2', date '1988-12-14'),
-      ('PALUEL 1', date '1984-06-22'), ('PALUEL 2', date '1984-09-14'), ('PALUEL 3', date '1985-09-30'),
-      ('PALUEL 4', date '1986-04-11'), ('PENLY 1', date '1990-05-04'), ('PENLY 2', date '1992-02-04'),
-      ('ST ALBAN 1', date '1985-08-30'), ('ST ALBAN 2', date '1986-07-03'), ('ST LAURENT 1', date '1981-01-21'),
-      ('ST LAURENT 2', date '1981-06-01'), ('TRICASTIN 1', date '1980-05-31'), ('TRICASTIN 2', date '1980-08-07'),
-      ('TRICASTIN 3', date '1981-02-10'), ('TRICASTIN 4', date '1981-06-12')
-  ),
+  couplage AS (SELECT * FROM api.nuclear_first_grid()),
   k AS (
     SELECT l.identifier, l.unit_name, l.start_date, l.end_date,
            CASE WHEN p.days BETWEEN 28 AND 62 THEN 'ASR' WHEN p.days BETWEEN 70 AND 150 THEN 'VP'

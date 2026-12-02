@@ -441,7 +441,7 @@ function renderMap(p, tp, installs, signal, st) {
         countriesLayer(rings, { fill: () => token(p.el, "--color-paper-3"), stroke: () => token(p.el, "--color-ink-rule") }),
         pointsLayer,
       ],
-      hover, readout: p.readout, idle: "Survoler un cercle pour lire l’installation ; molette ou boutons pour zoomer, glisser pour déplacer.",
+      hover, readout: p.readout, idle: "",
       ariaLabel: "Carte des installations hydrauliques de 50 MW et plus",
     });
     st.add(() => view.destroy());

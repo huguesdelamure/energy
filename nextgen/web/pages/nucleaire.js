@@ -165,7 +165,7 @@ function renderMatrix(mx, status, signal) {
           title: `${f.unitName(u.name)}, ${f.int(u.capacity)} MW, ${u.state === "on" ? "en service" : u.state === "off" ? "à l’arrêt" : "puissance réduite"}`,
           steps: u.steps.map(([a, b, v, forced]) => [t(a), t(b), v, forced]),
         }));
-      mx.readout.innerHTML = "Survoler une tranche pour lire sa disponibilité ; cliquer pour sa fiche.";
+      mx.readout.innerHTML = "&nbsp;";
       mx.body.innerHTML = '<div class="pb chart"></div>';
       matrix(mx.body.firstChild, { rows, x0: w0, x1: w1, now, readout: mx.readout });
     }, { signal });

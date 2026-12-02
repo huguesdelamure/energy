@@ -1,7 +1,7 @@
 // Graphiques SVG maison : séries temporelles avec lecture au survol, matrice de disponibilité.
 // Le SVG est retracé à la largeur réelle du conteneur (texte net), et à chaque redimensionnement.
 import * as f from "./fmt.js";
-import { h, query, setQuery } from "./ui.js";
+import { h, infoButton, query, setQuery } from "./ui.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const DAY = 86400000;
@@ -118,7 +118,7 @@ function seriesLegend(panel, series, st, { extra = "", changed, hover }) {
   panel.el.querySelector(".legend")?.remove();
   const el = h(`<div class="legend active"><div class="lks" role="group" aria-label="Courbes affichées">${series
     .map((s, i) => `<button type="button" class="lk" data-i="${i}" title="Clic : masquer ou afficher. Double-clic : isoler.">${s.swatch ?? `<i class="sw ln" style="--c: ${s.color}"></i>`}${f.esc(s.label)}</button>`)
-    .join("")}</div><span class="lkt"><button type="button" class="lka" data-all="1">tout afficher</button><button type="button" class="lka" data-all="0">tout masquer</button></span>${extra}<span class="hint">Glisser sur le graphique pour zoomer, cliquer une courbe pour la garder en avant.</span></div>`);
+    .join("")}</div><span class="lkt"><button type="button" class="lka" data-all="1">tout afficher</button><button type="button" class="lka" data-all="0">tout masquer</button></span>${extra}<span class="hint">${infoButton("Glisser sur le graphique pour zoomer, cliquer une courbe pour la garder en avant.")}</span></div>`);
   const buttons = [...el.querySelectorAll(".lk")];
   const sync = () => {
     buttons.forEach((b, i) => b.setAttribute("aria-pressed", !st.hidden.has(series[i].label)));

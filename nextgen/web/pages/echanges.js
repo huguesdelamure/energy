@@ -164,7 +164,7 @@ export async function render(app, { signal }) {
     stopNet = timeChart(netP.body, {
       x0: netData.times[0], x1: netData.times.at(-1), yMin: lo - pad, yMax: hi + pad, height: 280,
       yFmt: (v) => f.gw(v), series, refs: [{ v: 0 }], panel: netP, readout: netP.readout, tFmt: f.dateTime,
-      idle: "Survoler pour lire le solde de chaque zone ; axe en GW.", ariaLabel: "Solde net par zone",
+      idle: "", ariaLabel: "Solde net par zone",
     });
   }
 

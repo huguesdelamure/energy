@@ -99,7 +99,7 @@ function renderRte(app, q, signal) {
       const steps = r.data.steps.map((s) => ({ t: t(s.time), units: s.units }));
       if (!steps.length) return empty(deltas.body, "Aucune variation sur la période.");
       deltas.body.innerHTML = '<div class="pb chart"></div>';
-      deltaBars(deltas.body.firstChild, { steps, readout: deltas.readout, idle: "Survoler une heure pour lire les unités qui ont varié." });
+      deltaBars(deltas.body.firstChild, { steps, readout: deltas.readout, idle: "" });
     }, { signal });
   }
   draw();
@@ -322,7 +322,7 @@ function renderEntsoe(app, q, signal) {
         xMin: 0, xMax: 100, yMin: 0, yMax: Math.max(100, ...r.data.flatMap((d) => d.cum.map((c) => c[1] * 100))) * 1.03,
         xFmt: (v) => `${f.int(v)} %`, yFmt: (v) => `${f.int(v)} %`, xTitle: "part du temps", yTitle: "facteur de charge",
         refs: [{ y: 100 }], height: 260, readout: dur.readout, ariaLabel: "Monotones du facteur de charge",
-        idle: "Survoler pour lire le facteur de charge dépassé pendant cette part du temps.",
+        idle: "",
       });
       dur.note.textContent = `part du temps où le facteur de charge est dépassé ; capacité : ${r.meta.capacity_source}`;
     }, { signal });

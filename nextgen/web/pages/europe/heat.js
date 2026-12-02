@@ -48,7 +48,7 @@ export function render(root, { signal }) {
       stop = heatmap(p.body, {
         cols: days.map((d) => ({ t: t(d) })), rows: HOURS, values, height: 300, min, max,
         colFmt: (c) => f.date(c.t), rowFmt: (x) => `${x} h`, fmt: (v) => `${f.int(v)} MW`,
-        readout: p.readout, idle: "Survoler une case pour lire la production de cette heure.",
+        readout: p.readout, idle: "",
         ariaLabel: "Production par jour et par heure",
       });
     });

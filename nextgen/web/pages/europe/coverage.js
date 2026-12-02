@@ -26,7 +26,9 @@ export function render(root, { signal }) {
 
   const cfg = panel({ title: "Ensembles comparés", note: "production des filières / consommation des pays", readout: false });
   const dur = panel({ title: "Monotone de couverture", note: "part du temps où la couverture est atteinte ou dépassée" });
+  dur.info("Tirets : 100 %");
   const his = panel({ title: "Distribution de la couverture", note: "" });
+  his.info("Densité : part du temps passée à chaque niveau de couverture");
   const stats = panel({ title: "Statistiques", note: "", readout: false });
   const legend = h('<div class="legend"></div>');
   dur.el.append(legend);
@@ -76,7 +78,6 @@ export function render(root, { signal }) {
         series: ss.map((s) => ({ label: `série ${s.k + 1}`, color: s.color, points: s.cum, fmt: pc })),
         xMin: 0, xMax: 100, yMin: 0, height: 280, xFmt: (v) => `${f.int(v)} %`, yFmt: (v) => `${f.int(v)} %`,
         xTitle: "part du temps", refs: [{ y: 100 }], readout: dur.readout,
-        idle: "Couverture atteinte ou dépassée pendant la part du temps lue en abscisse ; tirets : 100 %.",
         ariaLabel: "Monotone de couverture de la demande",
       }));
     });
@@ -87,7 +88,7 @@ export function render(root, { signal }) {
       stops.push(xyChart(his.body, {
         series: ss.map((s) => ({ label: `série ${s.k + 1}`, color: s.color, points: smooth ? loess(s.histo, 0.1) : s.histo, fmt: (v) => `${f.dec1(v)} %` })),
         yMin: 0, height: 280, xFmt: (v) => `${f.int(v)} %`, yFmt: f.dec1, xTitle: "couverture", refs: [{ x: 100 }], readout: his.readout,
-        idle: "Densité : part du temps passée à chaque niveau de couverture.", ariaLabel: "Distribution de la couverture de la demande",
+        ariaLabel: "Distribution de la couverture de la demande",
       }));
     });
     load(stats.body, () => req, (r) => {

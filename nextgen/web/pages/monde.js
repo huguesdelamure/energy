@@ -52,6 +52,7 @@ export async function render(app, { signal }) {
 
   const head = h('<div class="title"><h1>Monde</h1><p>Production d’électricité et intensité carbone par pays, données Ember.</p></div>');
   const mo = panel({ title: "Production et intensité carbone", note: "aire d’une barre = émissions" });
+  mo.info("Pays triés par intensité croissante");
   const ctlM = h('<div class="ctls"></div>');
   const skipCtl = h(`<div class="ctls skip"><label class="ctl"><span>Masquer les</span><input class="ctl-range" type="range" min="0" max="0" value="0" aria-label="Nombre de pays masqués"></label><span class="skipn">0</span></div>`);
   mo.el.insertBefore(ctlM, mo.readout);
@@ -60,6 +61,7 @@ export async function render(app, { signal }) {
   mo.el.append(legend);
   const fa = panel({ title: "Facteurs d’émission", note: "gCO2e/kWh", readout: false });
   const wf = panel({ title: "Variation de la production, des échanges et de la demande", note: "" });
+  wf.info("La production qui monte et les imports s’équilibrent avec la demande : la cascade revient à zéro");
   const ctlW = h('<div class="ctls"></div>');
   wf.el.insertBefore(ctlW, wf.readout);
   const grid = h('<div class="grid one pg-monde"></div>');
@@ -128,7 +130,6 @@ export async function render(app, { signal }) {
     } else legend.innerHTML = "";
     stopMo = mosaic(mo.body, items, {
       height: 380, readout: mo.readout, ariaLabel: "Mosaïque production et intensité carbone",
-      idle: "Survoler une barre : production, intensité et émissions du pays. Pays triés par intensité croissante.",
     });
   }
 
@@ -187,7 +188,6 @@ export async function render(app, { signal }) {
       }));
       stopWf = waterfall(wf.body, steps, {
         height: 320, readout: wf.readout, ariaLabel: "Cascade des variations",
-        idle: "La production qui monte et les imports s’équilibrent avec la demande : la cascade revient à zéro.",
       });
     });
   }

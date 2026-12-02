@@ -43,6 +43,7 @@ export async function render(app, { signal }) {
   const cf = panel({ title: "Facteur de charge par année d’installation", note: "moyenne pondérée par la puissance",
     legend: '<span><i class="sw es-odre"></i>ODRÉ, parc en service</span><span><i class="sw es-irena"></i>IRENA, modélisation</span>' });
   const vi = panel({ title: "Dispersion par installation", note: "" });
+  vi.info("Un point par installation et année de production ; trait horizontal : moyenne");
   const cov = panel({ title: "Couverture du registre par rapport à RTE, par année de production", note: "références RTE de 2014 à 2022", readout: false });
   const inst = panel({ title: "Capacité installée dans l’année, ODRÉ par rapport à RTE", note: "GW", readout: false });
   const src = h(`<p class="es-src">Sources : <a href="https://odre.opendatasoft.com/explore/dataset/registre-national-installation-production-stockage-electricite-agrege/">ODRÉ, registre national des installations de production et de stockage</a> ; IRENA, <a href="https://www.irena.org/-/media/Files/IRENA/Agency/Publication/2021/Jun/IRENA_Power_Generation_Costs_2020.pdf#page=59">Renewable power generation costs 2020</a> et <a href="https://www.irena.org/-/media/Files/IRENA/Agency/Publication/2022/Jul/IRENA_Power_Generation_Costs_2021.pdf#page=64">2021</a> ; RTE, bilans électriques. Facteur de charge d’une installation : énergie injectée sur un an glissant divisée par puissance installée × 8 760 h.</p>`);
@@ -72,6 +73,7 @@ export async function render(app, { signal }) {
       const { odre, irena } = r.data;
       if (!odre.length) { cf.body.innerHTML = '<div class="state-msg"><b>Aucune année d’installation ne passe les filtres.</b></div>'; return; }
       // Plage de 40 ans : graduations tous les 5 ans.
+      cf.info(`ODRÉ : ${f.int(odre.length)} années d’installation, jusqu’à ${odre.at(-1)[0]} ; IRENA s’arrête à ${irena.at(-1)[0]}. Une installation compte à partir de l’année de production suivante`);
       stops.push(xyChart(cf.body, {
         series: [
           { label: "ODRÉ", color: "var(--es-odre)", points: odre, width: 3, fmt: pct },
@@ -79,7 +81,6 @@ export async function render(app, { signal }) {
         ],
         xMin: 1985, xMax: Math.max(2025, rolling), yMin: 0, yMax: 0.4, height: 260, xFmt: (x) => String(Math.round(x)), yFmt: (v) => `${f.int(v * 100)} %`,
         xTitle: "année de mise en service", readout: cf.readout, ariaLabel: "Facteur de charge par année d’installation",
-        idle: `ODRÉ, ${f.int(odre.length)} années d’installation, jusqu’à ${odre.at(-1)[0]} ; IRENA s’arrête à ${irena.at(-1)[0]}. Une installation compte à partir de l’année de production suivante.`,
       }));
     });
 
@@ -96,7 +97,6 @@ export async function render(app, { signal }) {
       if (!groups.length) { vi.body.innerHTML = '<div class="state-msg"><b>Aucune installation ne passe les filtres.</b></div>'; return; }
       stops.push(violins(vi.body, groups, {
         height: 340, yMin: 0, yFmt: (v) => `${f.int(v * 100)} %`, readout: vi.readout, ariaLabel: "Facteur de charge par installation",
-        idle: "Un point par installation et année de production ; trait horizontal = moyenne. Survoler un point pour son détail.",
         detailFmt: (d) => `${f.esc(d[c.nom_installation] ?? "")} ${f.esc(d[c.commune] ?? "")} (${f.esc(d[c.departement] ?? "")}) ${f.int(d[c.puis_max_installee])} kW, ${f.dec1(d[c.energie_annuelle_glissante_injectee] / 1e6)} GWh, ${f.int(d[c.nb_groupes])} groupes, mise en service ${f.esc(String(d[c.date_mise_en_service] ?? ""))}, production ${prodYear(d[c.year_prod])}`,
       }));
     });

@@ -90,6 +90,7 @@ export async function render(app, { args: [code], signal }) {
       const start = avNow < u.capacity - 1 && full >= 0 ? av[full + 1]?.[0] : null;
       kpiSlot.replaceChildren(kpis([
         { label: "PN", value: f.int(u.capacity), unit: "MW", sub: `palier ${u.palier ?? "?"}` },
+        ...(u.first_grid ? [{ label: "Âge", value: f.dec1(((u.in_service_until ? t(u.in_service_until) : now) - Date.parse(u.first_grid)) / (365.25 * DAY)), unit: "ans", sub: `couplée le ${f.date(Date.parse(u.first_grid))}${u.in_service_until ? ", à l’arrêt" : ""}` }] : []),
         { label: "Disponible", value: f.int(avNow), unit: "MW", sub: avNow >= u.capacity - 1 ? "pleine puissance" : avNow > 0 ? "puissance réduite" : "à l’arrêt", hot: avNow < u.capacity - 1 },
         { label: "Retour annoncé", value: back ? f.dayYear(back[0]) : "–", sub: back ? `dans ${f.days(back[0] - now)}${start ? `, ${avNow > 0 ? "baisse" : "arrêt"} depuis le ${f.dayYear(start)}` : ""}` : avNow < u.capacity - 1 ? "non publié" : "en service" },
         { label: "Kp sur la période", value: f.pct(mean != null ? mean / u.capacity : null), unit: "%", sub: `moyenne ${f.int(mean)} MW` },

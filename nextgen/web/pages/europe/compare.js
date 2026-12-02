@@ -65,11 +65,11 @@ export function render(root, { signal }) {
       const all = list.flatMap((s) => s.points);
       const max = f.extent(all.map((x) => x[1]))[1];
       const big = max >= 5000;
+      if (big) p.note.textContent = p.note.textContent.replace(/MW$/, "GW à l’axe, MW à la lecture");
       stop = timeChart(p.body, {
         x0: f.extent(all.map((x) => x[0]))[0], x1: f.extent(all.map((x) => x[0]))[1], height: 300,
         yFmt: big ? (v) => f.int(v / 1000) : f.int, series: list, panel: p, readout: p.readout,
         tFmt: step === "day" ? f.date : f.dateTime,
-        idle: `Survoler pour lire chaque série. Axe en ${big ? "GW" : "MW"}.`,
         ariaLabel: "Production par pays et par filière",
       });
     });

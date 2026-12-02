@@ -184,7 +184,7 @@ function capacitiesTab(slot, signal, on) {
             countriesLayer(rings, { fill: () => token(slot, "--color-paper-3"), stroke: () => token(slot, "--color-ink-rule") }),
             pointsLayer,
           ],
-          hover, readout: p.readout, idle: "Survoler un cercle pour lire l’unité ; molette ou boutons pour zoomer, glisser pour déplacer.",
+          hover, readout: p.readout, idle: "",
           ariaLabel: "Carte des capacités de production en France",
         });
         on(() => view?.destroy());
@@ -314,7 +314,7 @@ function factorsTab(slot, signal, on) {
           const lon = vw.lon(x), lat = vw.lat(y), cf = sample(values, lon, lat);
           return `${f.dec1(lat)}° N ${f.dec1(lon)}° E <b>${cfText(cf)}</b> facteur de charge ${kind === "s" ? "solaire" : "éolien"}, ${f.date(Date.parse(state.day))} ${String(state.hour).padStart(2, "0")}:00 UTC`;
         },
-        readout: p.readout, idle: "Survoler la carte pour lire le facteur de charge ; molette ou boutons pour zoomer.",
+        readout: p.readout, idle: "",
         ariaLabel: "Carte du facteur de charge horaire",
       });
       on(() => view.destroy());
@@ -333,6 +333,7 @@ function productionPanel(slot, signal, on) {
   if (!types.length) types = ["wind_onshore", "solar"];
   let win = WINDOWS.some(([k]) => k === q.fenetre) ? q.fenetre : "7j";
   const p = panel({ title: "Production par pays et filière", note: "ENTSO-E, MW au pas publié" });
+  p.info("Le trait vertical marque l’heure affichée sur la carte. Axe en GW, lecture en MW");
   const tools = h('<div class="ctools"></div>');
   const sel = h(`<select class="ctl-select" aria-label="Ajouter un pays"><option value="">ajouter un pays</option>${COUNTRIES.map((c) => `<option>${c}</option>`).join("")}</select>`);
   const chips = h('<span class="chips"></span>');
@@ -407,7 +408,7 @@ function productionPanel(slot, signal, on) {
       const series = names.map((m) => ({ label: label(m), color: style(m).color, swatch: `<i class="sw line${style(m).dash}" style="background: ${style(m).color}"></i>`, cls: `s1${style(m).dash}`, points: r.data.series[m].map(([a, v]) => [t(a), v]) }));
       stop = timeChart(p.body, {
         x0: from.getTime(), x1: to.getTime(), height: 220, series, panel: p, now: mark, readout: p.readout,
-        idle: "Le trait vertical marque l’heure affichée sur la carte ; axe en GW, lecture en MW.", ariaLabel: "Production par pays et filière",
+        ariaLabel: "Production par pays et filière",
       });
     }
   }
@@ -492,7 +493,7 @@ function turbinesTab(slot, signal, on) {
           const cf = values ? sample(values, lo, la) : null;
           return `Éolienne ${f.dec1(la)}° N ${f.dec1(lo)}° E puissance <b>${mw > 0 ? `${f.dec1(mw)} MW` : "inconnue"}</b> facteur de charge <b>${cfText(cf)}</b>${mw > 0 && cf != null ? ` production estimée <b>${f.dec1(mw * cf)} MW</b>` : ""}`;
         },
-        readout: p.readout, idle: "Survoler une éolienne (en zoomant) pour lire sa puissance et son facteur de charge.",
+        readout: p.readout, idle: "",
         ariaLabel: "Carte des éoliennes colorées par facteur de charge",
       });
       on(() => view.destroy());
@@ -511,6 +512,7 @@ function unitsPanel(slot, signal, on) {
   let win = WINDOWS.some(([k]) => k === q.ufenetre) ? q.ufenetre : "7j";
   let list = [];
   const p = panel({ title: "Production par unité", note: "ENTSO-E, unités de 100 MW et plus, MW" });
+  p.info("Le trait vertical marque l’heure affichée sur la carte");
   const tools = h('<div class="ctools"></div>');
   const csel = h(`<select class="ctl-select" aria-label="Pays des unités">${COUNTRIES.map((c) => `<option${c === country ? " selected" : ""}>${c}</option>`).join("")}</select>`);
   const usel = h('<select class="ctl-select usel" aria-label="Ajouter une unité"><option value="">ajouter une unité</option></select>');
@@ -589,7 +591,7 @@ function unitsPanel(slot, signal, on) {
       if (!series.length) { p.body.innerHTML = '<div class="state-msg"><b>Aucune production publiée pour ces unités sur la période.</b></div>'; stats.innerHTML = ""; return; }
       stop = timeChart(p.body, {
         x0: from.getTime(), x1: to.getTime(), height: 220, yFmt: f.int, series, now: mark, readout: p.readout,
-        idle: "Le trait vertical marque l’heure affichée sur la carte.", ariaLabel: "Production par unité",
+        ariaLabel: "Production par unité",
       });
       stats.innerHTML = `<table class="tbl"><thead><tr><th>Unité</th><th class="num">Min MW</th><th class="num">Max MW</th><th class="num">Moyenne MW</th></tr></thead><tbody>${series
         .map((s) => {

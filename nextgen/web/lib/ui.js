@@ -7,20 +7,38 @@ export function h(html) {
   return t.content.firstElementChild;
 }
 
+// Unités gardées visibles dans l'en-tête ; le reste de la note passe dans l'infobulle.
+const UNIT = /^(k?W|[MGT]Wh?|MW moyens|EUR\/MWh|€\/MWh|gCO2e\/kWh|Mt CO2e|%)(?=\s|$)/;
+
+export const infoButton = (text) =>
+  text ? `<button type="button" class="info" aria-label="${esc(text)}" data-tip="${esc(text)}">?</button>` : "";
+
 // Panneau : en-tête, ligne de lecture (valeur survolée), corps, légende.
+// info(texte) ajoute une explication durable à l'infobulle, en plus de la note.
 export function panel({ title, note = "", legend = "", readout = true, tag = "section", tools = "" }) {
   const id = `p-${Math.random().toString(36).slice(2, 8)}`;
   const el = h(`<${tag} class="panel" aria-labelledby="${id}">
-    <div class="ph"><h2 id="${id}">${esc(title)}</h2><span class="note">${note}</span>${tools}</div>
+    <div class="ph"><h2 id="${id}">${esc(title)}</h2><span class="tipslot"></span><span class="note"></span>${tools}</div>
     ${readout ? '<div class="readout" aria-live="polite">&nbsp;</div>' : ""}
     <div class="body"></div>
     ${legend ? `<div class="legend">${legend}</div>` : ""}
   </${tag}>`);
+  const noteEl = el.querySelector(".ph .note"), slot = el.querySelector(".ph .tipslot");
+  let text = "", extra = [];
+  const paint = () => {
+    const units = [...new Set(text.split(/\s*[,;]\s*/).map((c) => c.match(UNIT)?.[1]).filter(Boolean))];
+    noteEl.textContent = units.join(", ");
+    const tip = [units.join(", ") === text.trim() ? "" : text, ...extra].filter(Boolean).join(". ");
+    slot.innerHTML = infoButton(tip ? tip[0].toUpperCase() + tip.slice(1) : "");
+  };
+  const set = (v) => { text = String(v ?? ""); paint(); };
+  set(note);
   return {
     el,
     body: el.querySelector(".body"),
     readout: el.querySelector(".readout"),
-    note: el.querySelector(".ph .note"),
+    note: { set textContent(v) { set(v); }, get textContent() { return text; } },
+    info: (v) => { extra = [v]; paint(); },
     tools: el.querySelector(".ph"),
   };
 }

@@ -90,6 +90,7 @@ export async function render(app, { signal }) {
   const head = h('<div class="title"><h1>Prix</h1><p>Prix day-ahead du couplage européen, EUR/MWh, heure de Paris.</p></div>');
   const kpiSlot = h("<div></div>");
   const pr = panel({ title: "Prix day-ahead", note: "" });
+  pr.info("Le trait vertical marque l’heure actuelle ; au-delà, les prix de demain");
   const picker = h(`<div class="zpick">${slots
     .map((_, k) => `<label class="zslot"><i class="sw" style="background: var(--cat-${k + 1})"></i><select class="ctl-select" data-k="${k}" aria-label="Zone ${k + 1}"></select></label>`)
     .join("")}</div>`);
@@ -98,10 +99,12 @@ export async function render(app, { signal }) {
 
   const map = panel({ title: "Carte des prix", note: "" });
   const dist = panel({ title: "Distribution des prix", note: "" });
+  dist.info(`Heures passées dans chaque classe de ${BIN} €/MWh, zones choisies`);
   const heat = panel({ title: "Prix par zone et par pas", note: "" });
   const neg = panel({ title: "Heures à prix négatif, cumul depuis le 1er janvier", note: "" });
   const capP = panel({ title: "Prix capturé", note: "" });
   const capR = panel({ title: "Taux de capture", note: "prix capturé rapporté au prix base de la zone" });
+  capR.info("Au-dessus de 100 %, le profil produit quand le prix est au-dessus de la moyenne");
   const all = panel({ title: "Toutes les zones", note: "", readout: false });
 
   // Réglages des heures négatives : mode, année, seuil.
@@ -186,7 +189,6 @@ export async function render(app, { signal }) {
         x0, x1, yMin: lo < 0 ? lo * 1.05 : 0, yMax: hi * 1.05, height: 280, yFmt: f.int, series, panel: pr,
         refs: lo < 0 ? [{ v: 0 }] : [], now: Date.now(), readout: pr.readout,
         tFmt: step === "day" ? f.date : f.dateTime,
-        idle: "Survoler pour lire les prix de chaque zone ; le trait vertical marque l’heure actuelle, au-delà les prix de demain.",
         ariaLabel: "Prix day-ahead par zone",
       });
     });
@@ -245,7 +247,6 @@ export async function render(app, { signal }) {
     stopDist = xyChart(dist.body, {
       series, xMin: lo, xMax: hi, yMin: 0, height: 260, xFmt: (v) => f.int(v), yFmt: f.int,
       xTitle: "€/MWh", yTitle: "heures", readout: dist.readout, refs: lo < 0 ? [{ x: 0 }] : [],
-      idle: `Heures passées dans chaque classe de ${BIN} €/MWh, zones choisies.`,
       ariaLabel: "Distribution des prix day-ahead",
     });
   }
@@ -425,7 +426,7 @@ export async function render(app, { signal }) {
         timeChart(capR.body, {
           x0, x1, yMin: Math.min(0, ...rv), yMax: Math.max(1.1, ...rv) * 1.02, height: 200, yFmt: (v) => `${f.int(v * 100)} %`,
           series: rates, refs: [{ v: 1 }], readout: capR.readout, tFmt: f.date,
-          idle: "Au-dessus de 100 %, le profil produit quand le prix est au-dessus de la moyenne.", ariaLabel: "Taux de capture par profil",
+          ariaLabel: "Taux de capture par profil",
         }),
       ];
     };

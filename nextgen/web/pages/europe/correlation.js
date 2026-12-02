@@ -84,7 +84,7 @@ export function render(root, { signal }) {
             })
             .join("")}</tr>`)
           .join("")}</tbody></table></div>`;
-        p.readout.innerHTML = "Survoler une case pour la lire.";
+        p.readout.innerHTML = "&nbsp;";
         p.body.addEventListener("pointerover", (e) => {
           const td = e.target.closest("td[data-v]");
           if (!td) return;
