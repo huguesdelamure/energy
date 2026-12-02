@@ -275,6 +275,14 @@ def unit(params: dict):
     return data, {"step": step, "from": t_from, "to": t_to, "as_of": as_of}
 
 
+def visits(params: dict):
+    """Arrêts programmés typés d'une tranche (ASR, VP, VDn, VC) depuis 2015, dates de leur dernière version."""
+    u = find_unit(params)
+    rows = query("SELECT * FROM api.unit_visits(%s) ORDER BY start_date", (u["eic"],))
+    return [{k: r[k] for k in ("kind", "planned_days", "identifier")} | {"start": r["start_date"], "end": r["end_date"]}
+            for r in rows], {"unit": u["code"]}
+
+
 def outages(params: dict):
     """Messages REMIT du parc recouvrant la période, toutes versions (rte.unavailabilities_per_production_type,
     table « Unavailabilities » du dashboard Availability timeline) ; 3 ans au plus."""
@@ -340,4 +348,5 @@ ROUTES = {
     "nuclear/yearly": yearly,
     "nuclear/recent": recent,
     "nuclear/outages": outages,
+    "nuclear/visits": visits,
 }

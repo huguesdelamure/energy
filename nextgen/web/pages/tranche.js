@@ -30,6 +30,7 @@ export async function render(app, { args: [code], signal }) {
     legend: '<span><i class="sw parea"></i>Production</span><span><i class="sw a1"></i>Disponibilité, dernière version REMIT</span><span><i class="sw dash"></i>Installée</span>',
   });
   const msgs = panel({ title: "Messages REMIT", note: "", readout: false });
+  const vis = panel({ title: "Arrêts programmés par type", note: "type déduit de la durée annoncée, messages REMIT depuis 2015", readout: false });
   const date = h(`<label class="asof">état au <input class="ctl-select" type="date" min="2015-01-01" max="${today}" value="${etat || today}" aria-label="Date d’état REMIT"></label>`);
   date.querySelector("input").addEventListener("change", (e) => {
     etat = e.target.value && e.target.value < today ? e.target.value : "";
@@ -45,8 +46,26 @@ export async function render(app, { args: [code], signal }) {
     draw();
   }));
   const grid = h('<div class="grid one"></div>');
-  grid.append(ch.el, msgs.el);
+  grid.append(ch.el, vis.el, msgs.el);
   app.append(head, kpiSlot, grid);
+
+  // Dernier et prochain arrêt de chaque type (rang de la visite décennale compris).
+  const FAMILIES = [["ASR", "simple rechargement"], ["VP", "visite partielle"], ["VD", "visite décennale"], ["VC", "visite complète"]];
+  load(vis.body, () => get("nuclear/visits", { unit: code }, signal), (r) => {
+    const now = Date.now();
+    const all = r.data.map((v) => ({ ...v, s: t(v.start), e: t(v.end) }));
+    if (!all.length) return empty(vis.body, "Aucun arrêt programmé typé depuis 2015.");
+    const ago = (ms) => (ms < 365 * DAY ? f.days(ms) : `${(ms / (365.25 * DAY)).toFixed(1).replace(".", ",")} ans`);
+    const span = (v) => `du ${f.date(v.s)} au ${f.date(v.e)}${v.kind.startsWith("VD") ? `, ${v.kind.slice(2)}e` : ""}`;
+    const rows = FAMILIES.map(([k, label]) => {
+      const fam = all.filter((v) => v.kind.startsWith(k));
+      if (!fam.length && k === "VC") return "";
+      const past = fam.filter((v) => v.s <= now).at(-1);
+      const next = fam.find((v) => v.s > now);
+      return `<tr><td>${label}</td><td class="num">${past ? `${span(past)}${past.e > now ? " (en cours)" : ""}` : "–"}</td><td class="num">${past ? f.days(past.e - past.s) : ""}</td><td class="num">${past && past.e <= now ? ago(now - past.e) : ""}</td><td class="num">${next ? span(next) : "–"}</td><td class="num">${next ? f.days(next.e - next.s) : ""}</td></tr>`;
+    }).join("");
+    vis.body.innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Type</th><th class="num">Dernier</th><th class="num">Durée</th><th class="num">Il y a</th><th class="num">Prochain annoncé</th><th class="num">Durée</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }, { signal, rows: 3 });
 
   function draw() {
     const now = Date.now();
@@ -79,6 +98,17 @@ export async function render(app, { args: [code], signal }) {
       if (!past.length && !av.length) return empty(ch.body, "Aucune donnée sur la période.");
       ch.body.innerHTML = '<div class="pb chart"></div>';
       const daily = r.meta.step === "day";
+      // Cause au survol : message (dernière version) qui donne la plus faible disponibilité sur l'heure ou le jour.
+      const last = new Map();
+      for (const m of r.data.outages) if (!(last.get(m.identifier)?.version >= m.version)) last.set(m.identifier, m);
+      const msgsLast = [...last.values()].filter((m) => m.status !== "DISMISSED").map((m) => ({ ...m, s: Date.parse(m.start_date), e: Date.parse(m.end_date) }));
+      const cause = (x) => {
+        const x1 = x + (daily ? DAY : 3600000);
+        const m = msgsLast.filter((o) => o.s < x1 && o.e > x && o.available < u.capacity - 1).sort((a, b) => a.available - b.available)[0];
+        if (!m) return "";
+        const what = m.kind ? f.kindName(m.kind) : f.outageShort(m.reason, m.remarks, m.type);
+        return `${m.type !== "PLANNED" ? '<span class="tag forced">fortuit</span> ' : ""}${f.esc(what)}, du ${f.dayYear(m.s)} au ${f.dayYear(m.e)}`;
+      };
       timeChart(ch.body.firstChild, {
         x0: from.getTime(), x1: to.getTime(), now, height: 260, yMax: u.capacity * 1.12, yFmt: f.int, refs: [{ v: u.capacity }],
         band: daily ? { points: past.map(([a, , lo, hi]) => [a, lo, hi]) } : null,
@@ -86,7 +116,7 @@ export async function render(app, { args: [code], signal }) {
           { points: gen.map(([a, v]) => [a, v]), cls: "parea", label: daily ? "production moy." : "production", fmt: (v) => `${f.int(v)} MW` },
           { points: av, step: true, cls: "a1", label: etat ? `disponible, connu le ${f.date(Date.parse(etat))}` : "disponible", fmt: (v) => `${f.int(v)} MW` },
         ],
-        readout: ch.readout, tFmt: daily ? f.date : f.dateTime, ariaLabel: `Production et disponibilité de ${code}`,
+        readout: ch.readout, note: cause, tFmt: daily ? f.date : f.dateTime, ariaLabel: `Production et disponibilité de ${code}`,
       });
       ch.note.textContent = daily ? "MW, moyenne journalière et plage min-max" : "MW, pas horaire";
     }, { signal });

@@ -84,4 +84,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   FROM k LEFT JOIN vd USING (identifier) LEFT JOIN couplage c ON c.unit_name = k.unit_name
 $$;
 
+-- Arrêts programmés typés d'une tranche depuis 2015 : dates de la dernière version de chaque message.
+CREATE OR REPLACE FUNCTION api.unit_visits(p_eic text)
+RETURNS TABLE (identifier text, kind text, planned_days int, start_date timestamptz, end_date timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT DISTINCT ON (k.identifier) k.identifier, k.kind, k.planned_days, r.start_date, r.end_date
+  FROM api.nuclear_outage_kinds() k JOIN raw.rte_unavailability r USING (identifier)
+  WHERE r.unit_eic = p_eic AND k.kind IS NOT NULL
+  ORDER BY k.identifier, r.publication DESC, r.version DESC
+$$;
+
 RESET ROLE;

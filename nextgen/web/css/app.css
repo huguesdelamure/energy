@@ -108,6 +108,7 @@ svg .zsel { fill: var(--color-series); fill-opacity: 0.18; pointer-events: none;
 .tip .num { text-align: right; }
 .tip tr.hot { color: var(--color-ink); background: var(--color-paper-3); font-weight: 800; }
 .tip .sw { vertical-align: middle; }
+.tip .tn { margin-top: var(--space-2xs); padding-top: var(--space-2xs); border-top: var(--rule-hair) solid var(--color-ink-rule); color: var(--color-ink); }
 .zreset { position: absolute; top: 0; right: var(--space-md); z-index: 4; }
 
 /* Choix (cellules jointes) */

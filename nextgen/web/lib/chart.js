@@ -160,7 +160,8 @@ function seriesLegend(panel, series, st, { extra = "", changed, hover }) {
  *         fill: couleur de remplissage (cls "layer", empilement), own: valeurs lues au survol à la place des points }],
  *         band: { points: [[t, lo, hi]] }, refs: [{ v, label }], now, readout, ariaLabel, plain: sans zoom ni mise en avant (graphiques jumelés),
  *         panel: panneau qui reçoit la légende active ; hide: libellés masqués au départ ; param: réglage d'URL qui les
- *         garde ; legendExtra: HTML ajouté à la légende ; delta: série de référence des écarts affichés }
+ *         garde ; legendExtra: HTML ajouté à la légende ; delta: série de référence des écarts affichés ;
+ *         note: (t) => HTML ajouté sous les valeurs au survol (ex. cause d’un arrêt) }
  */
 export function timeChart(container, opts) {
   const { height = 180, yFmt = (v) => f.int(v / 1000), band, refs = [], now, readout, ariaLabel = "" } = opts;
@@ -316,8 +317,9 @@ export function timeChart(container, opts) {
       cursor.setAttribute("visibility", "visible");
       const date = opts.tFmt ? opts.tFmt(tt) : f.dateTime(tt);
       const show = ([s, v]) => (v == null ? "–" : (s.fmt || f.int)(v));
+      const note = opts.note?.(tt) ?? "";
       if (!lines) {
-        readout.innerHTML = `<b>${date}</b> ${parts.map((x) => `${f.esc(x[0].label)} <b>${show(x)}</b>`).join(" ")}`;
+        readout.innerHTML = `<b>${date}</b> ${parts.map((x) => `${f.esc(x[0].label)} <b>${show(x)}</b>`).join(" ")}${note ? ` ${note}` : ""}`;
         return;
       }
       const known = parts.filter(([, v]) => v != null).sort((a, b) => b[1] - a[1]);
@@ -340,10 +342,10 @@ export function timeChart(container, opts) {
       const rank = hot ? known.indexOf(hot) : 0;
       const first = Math.max(0, Math.min(rank - (MAX >> 1), known.length - MAX));
       const rows = known.slice(first, first + MAX);
-      readout.innerHTML = `<b>${date}</b> ${(hot ? [hot] : known).map((x) => `${f.esc(x[0].label)} <b>${show(x)}</b>`).join(" ")}`;
+      readout.innerHTML = `<b>${date}</b> ${(hot ? [hot] : known).map((x) => `${f.esc(x[0].label)} <b>${show(x)}</b>`).join(" ")}${note ? ` ${note}` : ""}`;
       tip.innerHTML = `<b>${date}</b><table>${rows
         .map((x) => `<tr${x === hot ? ' class="hot"' : ""}><td>${x[0].swatch ?? (x[0].color ? `<i class="sw ln" style="--c: ${x[0].color}"></i>` : "")}</td><td>${f.esc(x[0].label)}</td><td class="num">${show(x)}</td>${diff(x)}</tr>`)
-        .join("")}</table>${known.length > rows.length ? `<span>${known.length - rows.length} autres courbes</span>` : ""}`;
+        .join("")}</table>${known.length > rows.length ? `<span>${known.length - rows.length} autres courbes</span>` : ""}${note ? `<div class="tn">${note}</div>` : ""}`;
       tip.hidden = !known.length;
       const c = container.getBoundingClientRect();
       const x = r.left - c.left + sx(tt) / k;
