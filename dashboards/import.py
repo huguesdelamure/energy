@@ -117,7 +117,8 @@ def refresh_defaults(dash):
         # Rasters ERA5 publiés avec environ 6 jours de retard.
         dash["time"] = {"from": "now-30d/d", "to": "now-6d/d"}
     elif uid == TURBINES_MAP_UID:
-        dash["time"] = {"from": "now-7d", "to": "now"}
+        # Éoliennes colorées par le raster vent du jour affiché : sans raster (jours non publiés), carte vide.
+        dash["time"] = {"from": "now-10d/d", "to": "now-6d/d"}
     elif uid == CAPACITIES_UID:
         # Instantanés ODRÉ au 31/12 de chaque année ; l'année en cours lit le registre actuel.
         custom_var(dash, "year", [("current register", str(year))] + [(str(y), str(y)) for y in range(year - 1, 2016, -1)],
