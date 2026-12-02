@@ -90,13 +90,14 @@ export async function render(app, { signal }) {
 
 function capacitiesTab(slot, signal, on) {
   const q = query();
-  let year = /^\d{4}$/.test(q.annee ?? "") ? +q.annee : 2023;
+  const thisYear = +f.parisDay().slice(0, 4);
+  let year = /^\d{4}$/.test(q.annee ?? "") ? +q.annee : thisYear;
   let size = q.taille === "production" ? "production" : "capacite";
   let scale = Number(q.echelle) > 0 ? Math.min(4, Number(q.echelle)) : 1;
   const hidden = new Set((q.masquer ?? "").split(",").filter((x) => x in CLASSES));
 
   const p = panel({ title: "Capacités de production en France", note: "registre ODRÉ, une unité ou un groupe d’installations par point" });
-  const years = [2023, 2022, 2021, 2020, 2019, 2018, 2017].map((y) => [String(y), y === 2023 ? "12 derniers mois" : String(y)]);
+  const years = Array.from({ length: thisYear - 2016 }, (_, i) => thisYear - i).map((y) => [String(y), y === thisYear ? "registre actuel" : String(y)]);
   const tools = h('<div class="ctools"></div>');
   tools.append(
     choice("Année du registre", years, String(year), (v) => { year = +v; setQuery({ annee: v }); fetchYear(); }),
@@ -175,7 +176,7 @@ function capacitiesTab(slot, signal, on) {
       for (const c of data.types) colors[c] = rgba(token(slot, CLASSES[c][1]), 0.78);
       order();
       drawLegend();
-      p.note.textContent = `registre ODRÉ ${year === 2023 ? "des 12 derniers mois" : `au 31/12/${year}`}, ${f.int(data.lon.length)} points`;
+      p.note.textContent = `registre ODRÉ ${year === thisYear ? "actuel" : `au 31/12/${year}`}, ${f.int(data.lon.length)} points`;
       countries().then((rings) => {
         view?.destroy();
         view = mapView(body, {

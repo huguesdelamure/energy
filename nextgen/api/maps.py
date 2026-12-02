@@ -13,7 +13,9 @@ from pathlib import Path
 from db import BadRequest, param_range, query
 
 STATIC = Path(os.environ.get("ENERGY_STATIC", "/srv/energy/static"))
-YEARS = range(2017, 2024)  # variable year du dashboard « Production capacities » (2023 = 12 derniers mois)
+def years() -> range:
+    """Instantanés ODRÉ au 31/12 depuis 2017 ; l'année en cours lit le registre actuel."""
+    return range(2017, date.today().year + 1)
 # Classes du registre ODRÉ (colonne type de map.generation_capacities), dans l'ordre de la légende Grafana.
 TYPES = ["NUCLE", "HYDLQ", "STOCK", "EOLIE", "SOLAI", "BIOEN", "THERM", "MARIN", "GEOTH", "AUTRE"]
 PTYPES = {
@@ -38,11 +40,11 @@ def _list(params: dict, name: str, ok, default: list[str], most: int) -> list[st
 
 def _year(params: dict) -> int:
     try:
-        year = int(params.get("year", max(YEARS)))
+        year = int(params.get("year", max(years())))
     except ValueError:
         raise BadRequest("year : entier attendu") from None
-    if year not in YEARS:
-        raise BadRequest(f"year : de {min(YEARS)} à {max(YEARS)}")
+    if year not in years():
+        raise BadRequest(f"year : de {min(years())} à {max(years())}")
     return year
 
 
@@ -74,7 +76,7 @@ def capacities(params: dict):
         out["gwh"].append(None if r["kwh_year_sliding"] is None else round(r["kwh_year_sliding"] / 1e6, 3))
         out["groups"].append(r["group_count"])
         out["installs"].append(r["installation_count"])
-    return {"year": year, "years": list(YEARS), "types": TYPES, **out}, {"year": year, "count": len(out["lon"])}
+    return {"year": year, "years": list(years()), "types": TYPES, **out}, {"year": year, "count": len(out["lon"])}
 
 
 def cf_days(params: dict):

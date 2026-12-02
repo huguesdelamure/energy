@@ -11,6 +11,7 @@ import json
 import re
 import sys
 import urllib.request
+from datetime import date
 from pathlib import Path
 
 GRAFANA = "http://127.0.0.1:3000"
@@ -27,6 +28,10 @@ INFINITY_UID = "d7489df0-0285-4aad-947c-27b089483f47"
 HOME_UID = "e72-tIG4z"
 CF_VINTAGE_UID = "KhwOJrB4k"
 AGGREGATED_AVAILABILITY_UID = "uMjgqrW4z"
+CF_MAP_UID = "f487b4fd-45ad-4f94-8e7e-ea32fc280adb"
+TURBINES_MAP_UID = "b550d6bc-c8c2-4ea1-930c-57ae77af7143"
+CAPACITIES_UID = "WC9L4zIVk"
+NEGATIVE_HOURS_UID = "c9e51a42-4637-4f9d-8196-a4ec2718a685"
 
 
 def api(method, path, body=None):
@@ -92,6 +97,37 @@ def extend_cf_vintage(dash):
                 t["options"]["mode"] = "outer"
 
 
+def custom_var(dash, name, options, current):
+    """Variable custom : options [(libellé, valeur)], valeur(s) courante(s)."""
+    for v in dash["templating"]["list"]:
+        if v["name"] == name:
+            multi = v.get("multi")
+            cur = current if multi else current[0]
+            v["options"] = [{"selected": val in current, "text": text, "value": val} for text, val in options]
+            v["query"] = ",".join(f"{text} : {val}" if text != val else val for text, val in options)
+            v["current"] = {"selected": True, "text": [t for t, val in options if val in current] if multi else
+                            next(t for t, val in options if val == cur), "value": cur}
+
+
+def refresh_defaults(dash):
+    """Les originaux s'ouvrent sur 2023 ou 2024 : période et années ramenées à aujourd'hui."""
+    year = date.today().year
+    uid = dash["uid"]
+    if uid == CF_MAP_UID:
+        # Rasters ERA5 publiés avec environ 6 jours de retard.
+        dash["time"] = {"from": "now-30d/d", "to": "now-6d/d"}
+    elif uid == TURBINES_MAP_UID:
+        dash["time"] = {"from": "now-7d", "to": "now"}
+    elif uid == CAPACITIES_UID:
+        # Instantanés ODRÉ au 31/12 de chaque année ; l'année en cours lit le registre actuel.
+        custom_var(dash, "year", [("current register", str(year))] + [(str(y), str(y)) for y in range(year - 1, 2016, -1)],
+                   [str(year)])
+    elif uid == NEGATIVE_HOURS_UID:
+        dash["time"] = {"from": "now/y", "to": "now/y"}
+        years = [str(y) for y in range(year, 2014, -1)]
+        custom_var(dash, "years", [("All", "$__all")] + [(y, y) for y in years], years[:2])
+
+
 HOME_HEADER = (
     '<h1 id="energy">energy.mgmt0.net</h1>\r\n'
     '<p>Electricity in the World, Europe and France, and its greenhouse gas emissions, '
@@ -148,6 +184,7 @@ def main(src):
             drop_rte_curves(dash)
         if dash["uid"] == CF_VINTAGE_UID:
             extend_cf_vintage(dash)
+        refresh_defaults(dash)
         if dash["uid"] == HOME_UID:
             for p in dash["panels"]:
                 if p["type"] == "dashlist" and p["options"].get("folderId") in FOLDERS:
