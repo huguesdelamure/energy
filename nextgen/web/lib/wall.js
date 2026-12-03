@@ -85,10 +85,10 @@ export function wall(container, readout, { units, recent, order = "nom", backs =
       const back = backs[u.code];
       const isForced = forced[u.code];
       const what = u.state === "off" ? (isForced ? "arrêt fortuit" : f.kindName(kinds[u.code]) ?? "arrêt")
-        : u.state === "reduced" ? (u.outage?.ramp ? `remontée, ${f.int(u.available)} MW${u.outage.ramp_next ? `, puis ${f.int(u.outage.ramp_next)}` : ""}` : isForced ? `baisse fortuite, ${f.int(u.available)} MW` : `réduite à ${f.int(u.available)} MW`) : "";
+        : u.state === "reduced" ? (u.outage?.ramp ? (back ? `remontée jusqu’au ${f.dayYear(back)}` : "remontée par paliers") : isForced ? `baisse fortuite, ${f.int(u.available)} MW` : `réduite à ${f.int(u.available)} MW`) : "";
       const from = since[u.code];
       const ramp = u.state === "reduced" && u.outage?.ramp;
-      const when = ramp ? (back ? `pleine puissance le ${f.dayYear(back)}` : "")
+      const when = ramp ? `palier ${f.int(u.available)} MW${u.outage.ramp_next ? ` → ${f.int(u.outage.ramp_next)} MW` : ""}`
         : from && back ? `du ${f.dayYear(from)} au ${f.dayYear(back)}` : from ? `depuis le ${f.dayYear(from)}` : back ? `retour ${f.dayYear(back)}` : "";
       // Arrêt annoncé sous 7 jours : seul, ou sous la baisse en cours.
       const ns = u.next_stop;
@@ -96,7 +96,8 @@ export function wall(container, readout, { units, recent, order = "nom", backs =
       const then = !ns ? "" : ns.kind ? `${f.kindName(ns.kind)}${ns.back ? `, ${f.days(t(ns.back) - t(ns.start))}` : ""}` : ns.back ? `jusqu’au ${f.dayYear(t(ns.back))}` : "";
       const flag = what ? `${what}<br>${soon || when}` : soon && `${soon}<br>${then}`;
       c.key = u.code;
-      html += `<a class="cell ${level(c.last, u.capacity)}" href="/nucleaire/${f.esc(u.code)}" data-k="${f.esc(u.code)}" title="${f.esc(f.unitName(u.name))}, palier ${f.esc(u.palier ?? "?")}" style="--pc:${pvar(u.palier)}">
+      html += `<a class="cell ${level(c.last, u.capacity)}" href="/nucleaire/${f.esc(u.code)}" data-k="${f.esc(u.code)}" title="${f.esc(f.unitName(u.name))}, palier ${f.esc(u.palier ?? "?")}${ramp ? `
+Remontée par paliers après arrêt : ${f.int(u.available)} MW déclarés${u.outage.ramp_next ? `, prochain palier ${f.int(u.outage.ramp_next)} MW` : ""}${back ? `, pleine puissance le ${f.dayYear(back)}` : ""}` : ""}" style="--pc:${pvar(u.palier)}">
   <div class="ch"><b>${f.esc(u.code)}</b><span class="tag">${f.esc(u.palier ?? "")}</span><span class="pn">PN ${f.int(u.capacity)}</span></div>
   <div class="cv"><span class="mw">${c.last == null ? "–" : f.int(c.last)}</span><span class="un">MW</span><span class="pct">${c.last == null ? "" : `${f.int((100 * c.last) / u.capacity)} %`}</span></div>
   <div class="flag two">${flag || "&nbsp;"}</div>
