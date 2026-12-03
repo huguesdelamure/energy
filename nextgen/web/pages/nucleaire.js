@@ -120,7 +120,7 @@ export async function render(app, { signal }) {
     rt.body.innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="num">Depuis</th><th class="num">Retour</th><th>Tranche</th><th class="num">MW</th><th>Type</th><th>Motif</th><th class="num">Dans</th></tr></thead><tbody>${back
       .map((u) => {
         const b = u.outage.back ? t(u.outage.back) : null;
-        return `<tr><td class="num">${u.outage.since ? f.dayYear(t(u.outage.since)) : "–"}</td><td class="num">${b ? f.dayYear(b) : "–"}</td><td><a href="/nucleaire/${f.esc(u.code)}">${f.esc(u.code)}</a></td><td class="num">${f.int(u.capacity - u.available)}</td><td>${u.outage.forced ? '<span class="tag forced">fortuit</span>' : "prog."}</td><td>${f.outageKind(u.outage) || f.esc(f.outageShort(u.outage.reason, u.outage.remarks, u.outage.type))}</td><td class="num">${b ? f.days(b - now) : "–"}</td></tr>`;
+        return `<tr><td class="num">${u.outage.since ? f.dayYear(t(u.outage.since)) : "–"}</td><td class="num">${b ? f.dayYear(b) : "–"}</td><td><a href="/nucleaire/${f.esc(u.code)}">${f.esc(u.code)}</a></td><td class="num">${f.int(u.capacity - u.available)}</td><td>${u.outage.forced ? '<span class="tag forced">fortuit</span>' : "prog."}</td><td>${f.outageKind(u.outage) || f.esc(f.outageShort(u.outage.reason, u.outage.remarks, u.outage.type))}${u.outage.ramp && u.outage.kind ? ", remontée par paliers" : ""}</td><td class="num">${b ? f.days(b - now) : "–"}</td></tr>`;
       })
       .join("")}</tbody></table></div>`;
   }, { ...opts, rows: 8 });
@@ -162,7 +162,7 @@ function renderMatrix(mx, status, signal) {
         .sort((a, b) => a.name.localeCompare(b.name, "fr", { numeric: true }))
         .map((u) => ({
           code: u.code, site: u.site, href: `/nucleaire/${u.code}`, cap: u.capacity, hot: u.state !== "on",
-          title: `${f.unitName(u.name)}, ${f.int(u.capacity)} MW, ${u.state === "on" ? "en service" : u.state === "off" ? "à l’arrêt" : "puissance réduite"}`,
+          title: `${f.unitName(u.name)}, ${f.int(u.capacity)} MW, ${u.state === "on" ? "en service" : u.state === "off" ? "à l’arrêt" : u.outage?.ramp ? "remontée par paliers" : "puissance réduite"}`,
           steps: u.steps.map(([a, b, v, forced]) => [t(a), t(b), v, forced]),
         }));
       mx.readout.innerHTML = "&nbsp;";

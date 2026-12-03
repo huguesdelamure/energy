@@ -1,4 +1,5 @@
 """Endpoints du parc nucléaire (données RTE : production par unité, messages REMIT)."""
+import re
 from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -107,6 +108,15 @@ class Timeline:
         return None
 
 
+NEXT_STEP = re.compile(r"(?:prochain palier|next step)\s*:\s*(\d+)\s*MW", re.I)
+
+
+def next_step(seg: dict | None) -> int | None:
+    """Palier suivant d'une remontée, quand le message le précise (« Prochain palier : 388 MW »)."""
+    m = NEXT_STEP.search((seg or {}).get("remarks") or "")
+    return int(m.group(1)) if m else None
+
+
 def since_at(unit: dict, segs: list[dict], t: datetime) -> datetime | None:
     """Début de l'arrêt (ou de la baisse) en cours à t : messages qui s'enchaînent, à une heure près."""
     avail = min((s["available"] for s in segs if s["s"] <= t < s["e"]), default=unit["capacity"])
@@ -187,6 +197,15 @@ def status(params: dict):
         # Prochain arrêt annoncé sous 7 jours (puissance disponible nulle).
         stop = next(((a, sg) for a, _, v, sg in tl.steps(now, now + timedelta(days=7)) if a > now and v <= 0), None) if avail > 0 else None
         state = "off" if avail <= 0 else "reduced" if avail < u["capacity"] - 1 else "on"
+        # Remontée par paliers : puissance réduite qui suit immédiatement un arrêt complet. Le type d'arrêt
+        # (VP, ASR…) est celui du message de l'arrêt.
+        ramp_from = None
+        if state == "reduced":
+            hist = Timeline(u, older.get(u["eic"], []))
+            cur = next((a for a, b, *_ in hist.steps(now - timedelta(days=500), now + timedelta(seconds=1)) if a <= now < b), None)
+            if cur:
+                v0, s0 = hist.at(cur - timedelta(seconds=1))
+                ramp_from = s0 if v0 <= 0 and s0 else None
         steps = tl.steps(w0, w1)
         change_pts |= {a for a, *_ in steps}
         out.append({
@@ -197,7 +216,10 @@ def status(params: dict):
                 "type": seg["type"] if seg else None, "forced": is_forced(seg),
                 "reason": seg["reason"] if seg else None, "remarks": seg["remarks"] if seg else None,
                 "since": since_at(u, older.get(u["eic"], []), now), "back": tl.back_at(now), "identifier": seg["identifier"] if seg else None,
+                "ramp": ramp_from is not None,
+                "ramp_next": next_step(seg) if ramp_from else None,
                 **(kinds.get(seg["identifier"], {}) if seg and avail <= 0 else {}),
+                **(kinds.get(ramp_from["identifier"], {}) if ramp_from else {}),
             },
             "next_stop": stop and {"start": stop[0], "back": tl.back_at(stop[0]), "forced": is_forced(stop[1]),
                                    **(kinds.get(stop[1]["identifier"], {}) if stop[1] else {})},

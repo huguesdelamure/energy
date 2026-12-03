@@ -85,9 +85,11 @@ export function wall(container, readout, { units, recent, order = "nom", backs =
       const back = backs[u.code];
       const isForced = forced[u.code];
       const what = u.state === "off" ? (isForced ? "arrêt fortuit" : f.kindName(kinds[u.code]) ?? "arrêt")
-        : u.state === "reduced" ? (isForced ? `baisse fortuite, ${f.int(u.available)} MW` : `réduite à ${f.int(u.available)} MW`) : "";
+        : u.state === "reduced" ? (u.outage?.ramp ? `remontée, ${f.int(u.available)} MW${u.outage.ramp_next ? `, puis ${f.int(u.outage.ramp_next)}` : ""}` : isForced ? `baisse fortuite, ${f.int(u.available)} MW` : `réduite à ${f.int(u.available)} MW`) : "";
       const from = since[u.code];
-      const when = from && back ? `du ${f.dayYear(from)} au ${f.dayYear(back)}` : from ? `depuis le ${f.dayYear(from)}` : back ? `retour ${f.dayYear(back)}` : "";
+      const ramp = u.state === "reduced" && u.outage?.ramp;
+      const when = ramp ? (back ? `pleine puissance le ${f.dayYear(back)}` : "")
+        : from && back ? `du ${f.dayYear(from)} au ${f.dayYear(back)}` : from ? `depuis le ${f.dayYear(from)}` : back ? `retour ${f.dayYear(back)}` : "";
       // Arrêt annoncé sous 7 jours : seul, ou sous la baisse en cours.
       const ns = u.next_stop;
       const soon = ns ? `arrêt prévu ${f.day(t(ns.start))} ${f.hm(t(ns.start))}` : "";
